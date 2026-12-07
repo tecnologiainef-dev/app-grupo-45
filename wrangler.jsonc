@@ -1,0 +1,8 @@
+{
+  // Debe coincidir con el nombre del Worker en el panel de Cloudflare
+  "name": "app-grupo-xx",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
