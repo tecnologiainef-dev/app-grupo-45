@@ -23,8 +23,7 @@ begin;
 -- ---------------------------------------------------------------------
 
 create table entrenador (
-  id_entrenador     bigint generated always as identity primary key,
-  dni               text not null unique,      -- identifica al entrenador, pero la app NO lo puede leer (ver 002_seguridad.sql)
+  dni               text primary key,          -- clave natural, como en el diagrama (no se enseña en las pantallas)
   nombre_apellidos  text not null,
   imagen            text                       -- URL de la foto
 );
@@ -50,8 +49,8 @@ create table competicion (
 );
 
 -- Catálogo de acciones y cuántos puntos suman (positivos) o restan (negativos).
--- La nota de un jugador en un partido NO se guarda: se calcula al vuelo como
--- 5 + suma de los puntos de sus acciones en ese partido.
+-- La nota de un jugador en un partido NO se guarda: se calcula al vuelo
+-- (ver 003_nota.sql).
 create table puntuacion (
   tipo_accion  text primary key,               -- p. ej. 'gol', 'tarjeta_amarilla'
   puntos       numeric(4,2) not null           -- admite decimales: 0.5, -1.25...
@@ -64,12 +63,12 @@ create table puntuacion (
 -- Dirige: un entrenador puede dirigir varios equipos y un equipo
 -- puede tener varios entrenadores.
 create table dirige (
-  id_entrenador    bigint not null references entrenador (id_entrenador)
-                          on delete cascade,
+  dni              text   not null references entrenador (dni)
+                          on update cascade on delete cascade,
   id_equipo        bigint not null references equipo (id_equipo)
                           on delete cascade,
   tipo_entrenador  text,                       -- p. ej. 'principal', 'segundo'
-  primary key (id_entrenador, id_equipo)
+  primary key (dni, id_equipo)
 );
 
 -- Pertenece: un jugador puede estar en varios equipos y un equipo
@@ -131,7 +130,15 @@ create table acciones (
   id_jugador      bigint not null references jugador (id_jugador)
                          on delete restrict,
   id_partido      bigint not null references partido (id_partido)
-                         on delete cascade
+                         on delete cascade,
+  -- Regla: solo se pueden registrar acciones de un jugador que esté en
+  -- "participa" para ese partido. Es una clave foránea de DOS columnas:
+  -- la pareja (partido, jugador) tiene que existir en participa.
+  -- (NO ACTION = se comprueba al final de cada operación, así borrar un
+  -- partido, que borra a la vez sus participa y sus acciones, funciona.)
+  foreign key (id_partido, id_jugador)
+    references participa (id_partido, id_jugador)
+    on delete no action
 );
 
 -- ---------------------------------------------------------------------
@@ -147,7 +154,7 @@ create index pertenece_id_jugador_idx  on pertenece (id_jugador);
 create index partido_id_equipo_idx     on partido   (id_equipo);
 create index partido_id_competicion_idx on partido  (id_competicion);
 create index participa_id_jugador_idx  on participa (id_jugador);
-create index acciones_id_partido_idx   on acciones  (id_partido);
+create index acciones_partido_jugador_idx on acciones (id_partido, id_jugador);
 create index acciones_id_jugador_idx   on acciones  (id_jugador);
 create index acciones_tipo_accion_idx  on acciones  (tipo_accion);
 

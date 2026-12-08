@@ -30,31 +30,33 @@ Nombres en español, en minúsculas y sin tildes.
 
 | Tabla | Clave primaria | Claves foráneas | Qué guarda |
 |---|---|---|---|
-| `entrenador` | `id_entrenador` | — | Entrenadores. `dni` es único y la app no puede leerlo |
+| `entrenador` | `dni` | — | Entrenadores (en las pantallas se muestra el nombre, nunca el DNI) |
 | `equipo` | `id_equipo` | — | Un equipo en una temporada y categoría (`categoria_sexo`: `masculino` o `femenino`) |
 | `jugador` | `id_jugador` | — | Jugadores |
 | `competicion` | `id_competicion` | — | Ligas, copas, amistosos… |
 | `puntuacion` | `tipo_accion` | — | Catálogo de acciones y sus puntos (+/−) |
-| `dirige` | (`id_entrenador`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
+| `dirige` | (`dni`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
 | `pertenece` | (`id_equipo`, `id_jugador`) | → equipo, jugador | N:M equipo–jugador, con `dorsal` (no es único, puede cambiar) |
 | `partido` | `id_partido` | → equipo, competicion | Cada partido de un equipo |
 | `participa` | (`id_partido`, `id_jugador`) | → partido, jugador | N:M partido–jugador, con `titularidad` y `posicion` |
-| `acciones` | `id_accion` | → partido, jugador, puntuacion | Cada acción de un jugador en un partido, en `minuto` y `segundo` (números) |
+| `acciones` | `id_accion` | → partido, jugador, puntuacion, participa | Cada acción de un jugador en un partido, en `minuto` y `segundo` (números) |
 
 Relaciones: equipo 1:N partido · competicion 1:N partido · partido 1:N acciones ·
 jugador 1:N acciones · puntuacion 1:N acciones.
 
-**Nota del jugador en un partido:** no se guarda en ninguna tabla; se calcula
-en el momento como `5 + suma de los puntos` de sus acciones en ese partido
-(`puntos` admite decimales y negativos).
+Regla: una acción solo se puede registrar si ese jugador está en `participa`
+para ese partido (clave foránea de dos columnas de `acciones` a `participa`).
 
-Diferencias con el diagrama: `entrenador` tiene `id_entrenador` como clave
-(y `dirige` usa `id_entrenador` en vez de `dni`), y `minuto_segundo` está
-separado en `minuto` y `segundo`.
+**Nota del jugador en un partido:** no se guarda en ninguna tabla; se calcula
+en el momento como `5 + suma de los puntos` de sus acciones en ese partido,
+limitada entre 0 y 10. Está en la vista `nota_jugador_partido`
+(`003_nota.sql`). `puntos` admite decimales y negativos.
+
+Diferencia con el diagrama: `minuto_segundo` está separado en `minuto` y
+`segundo` (números).
 
 Seguridad (`002_seguridad.sql`): RLS activado en todas las tablas. Sin sesión
-no se ve nada; con sesión se puede leer todo salvo `entrenador.dni` (en la app
-solo se enseña nombre y apellidos; pide las columnas por nombre, no `*`).
+no se ve nada; con sesión se puede leer todo.
 No hay diferencia entre usuarios entrenadores y jugadores, y desde la app no se
 puede escribir: los datos se cargan desde el panel de Supabase.
 
