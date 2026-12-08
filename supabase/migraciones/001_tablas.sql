@@ -23,7 +23,8 @@ begin;
 -- ---------------------------------------------------------------------
 
 create table entrenador (
-  dni               text primary key,          -- clave natural, como en el diagrama
+  id_entrenador     bigint generated always as identity primary key,
+  dni               text not null unique,      -- identifica al entrenador, pero la app NO lo puede leer (ver 002_seguridad.sql)
   nombre_apellidos  text not null,
   imagen            text                       -- URL de la foto
 );
@@ -32,7 +33,7 @@ create table equipo (
   id_equipo       bigint generated always as identity primary key,
   temporada       text not null,               -- p. ej. '2026/27'
   categoria_edad  text,                        -- p. ej. 'alevin', 'juvenil'
-  categoria_sexo  text,                        -- p. ej. 'masculino', 'femenino'
+  categoria_sexo  text check (categoria_sexo in ('masculino', 'femenino')),
   nombre          text not null
 );
 
@@ -49,6 +50,8 @@ create table competicion (
 );
 
 -- Catálogo de acciones y cuántos puntos suman (positivos) o restan (negativos).
+-- La nota de un jugador en un partido NO se guarda: se calcula al vuelo como
+-- 5 + suma de los puntos de sus acciones en ese partido.
 create table puntuacion (
   tipo_accion  text primary key,               -- p. ej. 'gol', 'tarjeta_amarilla'
   puntos       numeric(4,2) not null           -- admite decimales: 0.5, -1.25...
@@ -61,12 +64,12 @@ create table puntuacion (
 -- Dirige: un entrenador puede dirigir varios equipos y un equipo
 -- puede tener varios entrenadores.
 create table dirige (
-  dni              text   not null references entrenador (dni)
-                          on update cascade on delete cascade,
+  id_entrenador    bigint not null references entrenador (id_entrenador)
+                          on delete cascade,
   id_equipo        bigint not null references equipo (id_equipo)
                           on delete cascade,
   tipo_entrenador  text,                       -- p. ej. 'principal', 'segundo'
-  primary key (dni, id_equipo)
+  primary key (id_entrenador, id_equipo)
 );
 
 -- Pertenece: un jugador puede estar en varios equipos y un equipo
@@ -120,8 +123,9 @@ create table participa (
 
 create table acciones (
   id_accion       bigint generated always as identity primary key,
-  minuto_segundo  text not null
-                  check (minuto_segundo ~ '^[0-9]{1,3}:[0-5][0-9]$'),  -- 'MM:SS', p. ej. '45:30'
+  minuto          smallint not null check (minuto >= 0),               -- 45:30 -> minuto 45
+  segundo         smallint not null default 0
+                  check (segundo between 0 and 59),                    --          segundo 30
   tipo_accion     text   not null references puntuacion (tipo_accion)
                          on update cascade on delete restrict,
   id_jugador      bigint not null references jugador (id_jugador)

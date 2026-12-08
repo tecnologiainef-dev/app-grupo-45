@@ -13,12 +13,11 @@
 --
 -- Políticas iniciales (provisionales):
 --   * Sin sesión (anon): no ve nada.
---   * Con sesión (authenticated): puede LEER todas las tablas.
---   * Nadie puede insertar, modificar ni borrar desde la app todavía.
---     El modelo no dice qué cuenta de usuario es de qué entrenador,
---     así que aún no se puede limitar "solo los entrenadores de este
---     equipo registran acciones". Hasta decidirlo, los datos se meten
---     desde el panel de Supabase.
+--   * Con sesión (authenticated): puede LEER todas las tablas, excepto la
+--     columna dni de entrenador, que no se enseña nunca en la app.
+--   * Nadie puede insertar, modificar ni borrar desde la app: no hay
+--     diferencia entre usuarios entrenadores y jugadores, así que los
+--     datos se meten desde el panel de Supabase.
 -- =====================================================================
 
 begin;
@@ -45,8 +44,15 @@ revoke all on entrenador, equipo, jugador, competicion, puntuacion,
               dirige, pertenece, partido, participa, acciones
   from anon, authenticated;
 
-grant select on entrenador, equipo, jugador, competicion, puntuacion,
+grant select on equipo, jugador, competicion, puntuacion,
                 dirige, pertenece, partido, participa, acciones
+  to authenticated;
+
+-- El DNI del entrenador no se enseña en la app: de "entrenador" solo se
+-- pueden leer estas columnas (permiso por columna). Ojo: por eso en la app
+-- hay que pedir las columnas por su nombre, no con "*":
+--   supabase.from('entrenador').select('id_entrenador, nombre_apellidos, imagen')
+grant select (id_entrenador, nombre_apellidos, imagen) on entrenador
   to authenticated;
 
 -- 3. Políticas de lectura -----------------------------------------------

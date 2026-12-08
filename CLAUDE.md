@@ -30,23 +30,33 @@ Nombres en español, en minúsculas y sin tildes.
 
 | Tabla | Clave primaria | Claves foráneas | Qué guarda |
 |---|---|---|---|
-| `entrenador` | `dni` | — | Entrenadores |
-| `equipo` | `id_equipo` | — | Un equipo en una temporada y categoría |
+| `entrenador` | `id_entrenador` | — | Entrenadores. `dni` es único y la app no puede leerlo |
+| `equipo` | `id_equipo` | — | Un equipo en una temporada y categoría (`categoria_sexo`: `masculino` o `femenino`) |
 | `jugador` | `id_jugador` | — | Jugadores |
 | `competicion` | `id_competicion` | — | Ligas, copas, amistosos… |
 | `puntuacion` | `tipo_accion` | — | Catálogo de acciones y sus puntos (+/−) |
-| `dirige` | (`dni`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
-| `pertenece` | (`id_equipo`, `id_jugador`) | → equipo, jugador | N:M equipo–jugador, con `dorsal` |
+| `dirige` | (`id_entrenador`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
+| `pertenece` | (`id_equipo`, `id_jugador`) | → equipo, jugador | N:M equipo–jugador, con `dorsal` (no es único, puede cambiar) |
 | `partido` | `id_partido` | → equipo, competicion | Cada partido de un equipo |
 | `participa` | (`id_partido`, `id_jugador`) | → partido, jugador | N:M partido–jugador, con `titularidad` y `posicion` |
-| `acciones` | `id_accion` | → partido, jugador, puntuacion | Cada acción de un jugador en un partido, en `minuto_segundo` ('MM:SS') |
+| `acciones` | `id_accion` | → partido, jugador, puntuacion | Cada acción de un jugador en un partido, en `minuto` y `segundo` (números) |
 
 Relaciones: equipo 1:N partido · competicion 1:N partido · partido 1:N acciones ·
 jugador 1:N acciones · puntuacion 1:N acciones.
 
+**Nota del jugador en un partido:** no se guarda en ninguna tabla; se calcula
+en el momento como `5 + suma de los puntos` de sus acciones en ese partido
+(`puntos` admite decimales y negativos).
+
+Diferencias con el diagrama: `entrenador` tiene `id_entrenador` como clave
+(y `dirige` usa `id_entrenador` en vez de `dni`), y `minuto_segundo` está
+separado en `minuto` y `segundo`.
+
 Seguridad (`002_seguridad.sql`): RLS activado en todas las tablas. Sin sesión
-no se ve nada; con sesión se puede leer todo; desde la app no se puede
-escribir todavía (los datos se cargan desde el panel de Supabase).
+no se ve nada; con sesión se puede leer todo salvo `entrenador.dni` (en la app
+solo se enseña nombre y apellidos; pide las columnas por nombre, no `*`).
+No hay diferencia entre usuarios entrenadores y jugadores, y desde la app no se
+puede escribir: los datos se cargan desde el panel de Supabase.
 
 ## Reglas para Claude
 
