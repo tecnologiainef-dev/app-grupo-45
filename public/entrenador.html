@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrenador · App grupo 45</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Registrar partidos</h1>
+      <span id="nombre-entrenador" class="subtitulo"></span>
+    </div>
+    <a href="index.html">← Menú</a>
+  </header>
+
+  <!-- 1. Elegir equipo (solo los que dirige) y partido -->
+  <section>
+    <label for="sel-equipo">Equipo</label>
+    <select id="sel-equipo"></select>
+
+    <label for="sel-partido">Partido</label>
+    <select id="sel-partido"></select>
+    <p id="mensaje-inicio" class="mensaje"></p>
+  </section>
+
+  <!-- 2. Datos del partido (crear o modificar) -->
+  <section id="seccion-partido" class="oculto">
+    <h2 id="titulo-partido">Nuevo partido</h2>
+    <form id="form-partido">
+      <label for="p-competicion">Competición</label>
+      <select id="p-competicion" required></select>
+
+      <div class="fila">
+        <div><label for="p-fecha">Fecha</label><input id="p-fecha" type="date" required></div>
+        <div><label for="p-hora">Hora</label><input id="p-hora" type="time"></div>
+      </div>
+
+      <label for="p-rival">Rival</label>
+      <input id="p-rival" type="text" required>
+
+      <div class="fila">
+        <div>
+          <label for="p-campo">Campo</label>
+          <select id="p-campo" required>
+            <option value="local">Local</option>
+            <option value="visitante">Visitante</option>
+          </select>
+        </div>
+        <div><label for="p-jornada">Jornada o fase</label><input id="p-jornada" type="text" placeholder="Jornada 3"></div>
+      </div>
+
+      <div class="fila">
+        <div><label for="p-formacion">Formación</label><input id="p-formacion" type="text" placeholder="4-3-3"></div>
+        <div><label for="p-marcados">Goles a favor</label><input id="p-marcados" type="number" min="0"></div>
+        <div><label for="p-encajados">Goles en contra</label><input id="p-encajados" type="number" min="0"></div>
+      </div>
+
+      <label for="p-video">Enlace al vídeo</label>
+      <input id="p-video" type="url" placeholder="https://...">
+
+      <button type="submit">Guardar partido</button>
+      <p id="mensaje-partido" class="mensaje"></p>
+    </form>
+  </section>
+
+  <!-- 3. Convocatoria: quién juega, titular o suplente, y en qué posición -->
+  <section id="seccion-convocatoria" class="oculto">
+    <h2>Convocatoria</h2>
+    <table>
+      <thead><tr><th>#</th><th>Jugador</th><th>Conv.</th><th>Titular</th><th>Posición</th></tr></thead>
+      <tbody id="cuerpo-convocatoria"></tbody>
+    </table>
+    <button id="boton-convocatoria">Guardar convocatoria</button>
+    <p id="mensaje-convocatoria" class="mensaje"></p>
+  </section>
+
+  <!-- 4. Registrar acciones -->
+  <section id="seccion-acciones" class="oculto">
+    <h2>Registrar acción</h2>
+    <label for="a-jugador">Jugador (solo convocados)</label>
+    <select id="a-jugador"></select>
+    <div class="fila">
+      <div><label for="a-minuto">Minuto</label><input id="a-minuto" type="number" min="0" value="0"></div>
+      <div><label for="a-segundo">Segundo</label><input id="a-segundo" type="number" min="0" max="59" value="0"></div>
+    </div>
+    <div id="rejilla-acciones" class="rejilla-acciones"></div>
+    <p id="mensaje-accion" class="mensaje"></p>
+
+    <h2 style="margin-top: 20px">Acciones del partido</h2>
+    <table>
+      <thead><tr><th>Min.</th><th>Jugador</th><th>Acción</th><th></th></tr></thead>
+      <tbody id="cuerpo-acciones"></tbody>
+    </table>
+  </section>
+
+  <!-- 5. Notas del partido, se actualizan con cada acción -->
+  <section id="seccion-notas" class="oculto">
+    <h2>Notas del partido</h2>
+    <table>
+      <thead><tr><th>Jugador</th><th class="numero">Nota</th></tr></thead>
+      <tbody id="cuerpo-notas"></tbody>
+    </table>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/comun.js"></script>
+  <script>
+    // ================================================================
+    // Estado de la pantalla
+    // ================================================================
+    let perfil = null;          // el entrenador que ha iniciado sesión
+    let idEquipo = null;        // equipo elegido
+    let idPartido = null;       // partido elegido (null = partido nuevo)
+    let plantilla = [];         // [{ id_jugador, nombre, dorsal }] del equipo
+    let convocados = new Map(); // id_jugador -> { titularidad, posicion }
+
+    const $ = (id) => document.getElementById(id);
+
+    // Nombre con dorsal: "9 · Diego Torres"
+    function nombreJugador(idJugador) {
+      const j = plantilla.find((x) => x.id_jugador === idJugador);
+      return j ? (j.dorsal ?? '–') + ' · ' + j.nombre : 'Jugador ' + idJugador;
+    }
+
+    // ================================================================
+    // 1. Al abrir: comprobar que es entrenador y cargar sus equipos
+    // ================================================================
+    async function iniciar() {
+      perfil = await exigirSesion({ soloEntrenador: true });
+      if (!perfil) return;
+      $('nombre-entrenador').textContent = perfil.persona.nombre_apellidos;
+
+      // Equipos que dirige (tabla dirige, con los datos del equipo).
+      const { data: dirige, error } = await cliente
+        .from('dirige')
+        .select('equipo(id_equipo, nombre, temporada)')
+        .eq('dni', perfil.persona.dni);
+      if (error) return mostrarMensaje('mensaje-inicio', textoError(error), true);
+      if (dirige.length === 0) {
+        return mostrarMensaje('mensaje-inicio', 'No diriges ningún equipo todavía.', true);
+      }
+      $('sel-equipo').replaceChildren(...dirige.map((d) =>
+        el('option', { value: d.equipo.id_equipo }, d.equipo.nombre + ' (' + d.equipo.temporada + ')')));
+
+      // Competiciones para el formulario del partido.
+      const comp = await cliente.from('competicion').select('id_competicion, nombre').order('nombre');
+      $('p-competicion').replaceChildren(...(comp.data || []).map((c) =>
+        el('option', { value: c.id_competicion }, c.nombre)));
+
+      // Botones de acciones, con los puntos que hay en la tabla puntuacion.
+      const pts = await cliente.from('puntuacion').select('tipo_accion, puntos').order('puntos', { ascending: false });
+      $('rejilla-acciones').replaceChildren(...(pts.data || []).map((p) => {
+        const boton = el('button', { type: 'button' },
+          nombreAccion(p.tipo_accion),
+          el('span', { className: 'puntos ' + (p.puntos < 0 ? 'negativo' : 'positivo') }, formatearPuntos(p.puntos)));
+        boton.addEventListener('click', () => registrarAccion(p.tipo_accion));
+        return boton;
+      }));
+
+      await cambiarEquipo();
+    }
+
+    // ================================================================
+    // 2. Al cambiar de equipo: plantilla y lista de partidos
+    // ================================================================
+    async function cambiarEquipo() {
+      idEquipo = Number($('sel-equipo').value);
+
+      const { data: pert } = await cliente
+        .from('pertenece')
+        .select('dorsal, jugador(id_jugador, nombre_apellidos)')
+        .eq('id_equipo', idEquipo);
+      plantilla = (pert || [])
+        .map((p) => ({ id_jugador: p.jugador.id_jugador, nombre: p.jugador.nombre_apellidos, dorsal: p.dorsal }))
+        .sort((a, b) => (a.dorsal ?? 999) - (b.dorsal ?? 999));
+
+      await cargarListaPartidos();
+    }
+
+    async function cargarListaPartidos(elegir = null) {
+      const { data, error } = await cliente
+        .from('partido').select('id_partido, fecha, rival, jornada_fase')
+        .eq('id_equipo', idEquipo).order('fecha', { ascending: false });
+      if (error) return mostrarMensaje('mensaje-inicio', textoError(error), true);
+
+      $('sel-partido').replaceChildren(
+        el('option', { value: '' }, '➕ Nuevo partido'),
+        ...data.map((p) => el('option', { value: p.id_partido },
+          p.fecha + ' · ' + p.rival + (p.jornada_fase ? ' (' + p.jornada_fase + ')' : ''))));
+      $('sel-partido').value = elegir ?? (data[0] ? data[0].id_partido : '');
+      await cambiarPartido();
+    }
+
+    // ================================================================
+    // 3. Al cambiar de partido: rellenar el formulario y el resto
+    // ================================================================
+    async function cambiarPartido() {
+      idPartido = $('sel-partido').value ? Number($('sel-partido').value) : null;
+      $('seccion-partido').classList.remove('oculto');
+      mostrarMensaje('mensaje-partido', '');
+      mostrarMensaje('mensaje-convocatoria', '');
+      for (const id of ['seccion-convocatoria', 'seccion-acciones', 'seccion-notas']) {
+        $(id).classList.toggle('oculto', idPartido === null);
+      }
+
+      if (idPartido === null) {               // partido nuevo: formulario vacío
+        $('titulo-partido').textContent = 'Nuevo partido';
+        $('form-partido').reset();
+        return;
+      }
+
+      $('titulo-partido').textContent = 'Datos del partido';
+      const { data: p, error } = await cliente.from('partido').select('*').eq('id_partido', idPartido).single();
+      if (error) return mostrarMensaje('mensaje-partido', textoError(error), true);
+      $('p-competicion').value = p.id_competicion;
+      $('p-fecha').value = p.fecha;
+      $('p-hora').value = p.hora ? p.hora.slice(0, 5) : '';
+      $('p-rival').value = p.rival;
+      $('p-campo').value = p.local_o_visitante;
+      $('p-jornada').value = p.jornada_fase ?? '';
+      $('p-formacion').value = p.formacion ?? '';
+      $('p-marcados').value = p.goles_marcados ?? '';
+      $('p-encajados').value = p.goles_encajados ?? '';
+      $('p-video').value = p.enlace_video ?? '';
+
+      await cargarConvocatoria();
+      await cargarAcciones();
+    }
+
+    // Guardar el partido: INSERT si es nuevo, UPDATE si ya existía.
+    $('form-partido').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const textoONull = (id) => $(id).value.trim() || null;          // vacío -> null
+      const numeroONull = (id) => ($(id).value === '' ? null : Number($(id).value));
+      const datos = {
+        id_competicion: Number($('p-competicion').value),
+        fecha: $('p-fecha').value,
+        hora: textoONull('p-hora'),
+        rival: $('p-rival').value.trim(),
+        local_o_visitante: $('p-campo').value,
+        jornada_fase: textoONull('p-jornada'),
+        formacion: textoONull('p-formacion'),
+        goles_marcados: numeroONull('p-marcados'),
+        goles_encajados: numeroONull('p-encajados'),
+        enlace_video: textoONull('p-video'),
+      };
+
+      let resultado;
+      if (idPartido === null) {
+        resultado = await cliente.from('partido')
+          .insert({ ...datos, id_equipo: idEquipo })
+          .select('id_partido').single();     // devuelve el id que ha puesto la base de datos
+      } else {
+        resultado = await cliente.from('partido').update(datos).eq('id_partido', idPartido);
+      }
+      if (resultado.error) return mostrarMensaje('mensaje-partido', textoError(resultado.error), true);
+
+      const id = idPartido ?? resultado.data.id_partido;
+      await cargarListaPartidos(id);
+      mostrarMensaje('mensaje-partido', 'Partido guardado.');
+    });
+
+    // ================================================================
+    // 4. Convocatoria (tabla participa)
+    // ================================================================
+    async function cargarConvocatoria() {
+      const { data, error } = await cliente
+        .from('participa').select('id_jugador, titularidad, posicion').eq('id_partido', idPartido);
+      if (error) return mostrarMensaje('mensaje-convocatoria', textoError(error), true);
+      convocados = new Map(data.map((c) => [c.id_jugador, c]));
+
+      const opcionesPosicion = () => [
+        el('option', { value: '' }, '—'),
+        ...Object.entries(POSICIONES).map(([codigo, nombre]) => el('option', { value: codigo, title: nombre }, codigo)),
+      ];
+
+      $('cuerpo-convocatoria').replaceChildren(...plantilla.map((j) => {
+        const c = convocados.get(j.id_jugador);
+        const posicion = el('select', {}, ...opcionesPosicion());
+        posicion.value = c?.posicion ?? '';
+        const fila = el('tr', {},
+          el('td', {}, j.dorsal ?? '–'),
+          el('td', {}, j.nombre),
+          el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c), className: 'conv' })),
+          el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c?.titularidad), className: 'titular' })),
+          el('td', {}, posicion));
+        fila.dataset.idJugador = j.id_jugador;
+        return fila;
+      }));
+
+      // Desplegable de jugadores para registrar acciones: solo convocados.
+      const lista = plantilla.filter((j) => convocados.has(j.id_jugador));
+      $('a-jugador').replaceChildren(...lista.map((j) => el('option', { value: j.id_jugador }, nombreJugador(j.id_jugador))));
+      if (lista.length === 0) mostrarMensaje('mensaje-accion', 'Primero guarda la convocatoria.');
+      else mostrarMensaje('mensaje-accion', '');
+    }
+
+    $('boton-convocatoria').addEventListener('click', async () => {
+      const guardar = [];   // filas para insertar o actualizar
+      const quitar = [];    // jugadores que estaban convocados y ya no
+      for (const fila of $('cuerpo-convocatoria').children) {
+        const id = Number(fila.dataset.idJugador);
+        if (fila.querySelector('.conv').checked) {
+          guardar.push({
+            id_partido: idPartido,
+            id_jugador: id,
+            titularidad: fila.querySelector('.titular').checked,
+            posicion: fila.querySelector('select').value || null,
+          });
+        } else if (convocados.has(id)) {
+          quitar.push(id);
+        }
+      }
+
+      // upsert = inserta si no existe, actualiza si ya existe (por la clave primaria).
+      if (guardar.length > 0) {
+        const { error } = await cliente.from('participa').upsert(guardar, { onConflict: 'id_partido,id_jugador' });
+        if (error) return mostrarMensaje('mensaje-convocatoria', textoError(error), true);
+      }
+      if (quitar.length > 0) {
+        const { error } = await cliente.from('participa').delete()
+          .eq('id_partido', idPartido).in('id_jugador', quitar);
+        if (error) {
+          await cargarConvocatoria();
+          return mostrarMensaje('mensaje-convocatoria',
+            'No se puede quitar a un jugador que tiene acciones en este partido: bórralas antes.', true);
+        }
+      }
+      await cargarConvocatoria();
+      await cargarNotas();
+      mostrarMensaje('mensaje-convocatoria', 'Convocatoria guardada.');
+    });
+
+    // ================================================================
+    // 5. Acciones
+    // ================================================================
+    async function registrarAccion(tipo) {
+      const idJugador = Number($('a-jugador').value);
+      if (!idJugador) return mostrarMensaje('mensaje-accion', 'Elige un jugador convocado.', true);
+
+      const { error } = await cliente.from('acciones').insert({
+        id_partido: idPartido,
+        id_jugador: idJugador,
+        minuto: Number($('a-minuto').value),
+        segundo: Number($('a-segundo').value),
+        tipo_accion: tipo,
+      });
+      if (error) return mostrarMensaje('mensaje-accion', textoError(error), true);
+
+      mostrarMensaje('mensaje-accion', nombreAccion(tipo) + ' de ' + nombreJugador(idJugador) + ' registrada.');
+      await cargarAcciones();
+    }
+
+    async function cargarAcciones() {
+      const { data, error } = await cliente
+        .from('acciones').select('id_accion, minuto, segundo, tipo_accion, id_jugador')
+        .eq('id_partido', idPartido)
+        .order('minuto').order('segundo');
+      if (error) return mostrarMensaje('mensaje-accion', textoError(error), true);
+
+      $('cuerpo-acciones').replaceChildren(...data.map((a) => {
+        const borrar = el('button', { type: 'button', className: 'peligro pequeno', title: 'Borrar' }, '🗑');
+        borrar.addEventListener('click', async () => {
+          if (!confirm('¿Borrar esta acción?')) return;
+          const { error } = await cliente.from('acciones').delete().eq('id_accion', a.id_accion);
+          if (error) return mostrarMensaje('mensaje-accion', textoError(error), true);
+          await cargarAcciones();
+        });
+        return el('tr', {},
+          el('td', {}, formatearMinuto(a.minuto, a.segundo)),
+          el('td', {}, nombreJugador(a.id_jugador)),
+          el('td', {}, nombreAccion(a.tipo_accion)),
+          el('td', {}, borrar));
+      }));
+      await cargarNotas();
+    }
+
+    // ================================================================
+    // 6. Notas (vista nota_jugador_partido: 5 + puntos, entre 0 y 10)
+    // ================================================================
+    async function cargarNotas() {
+      const { data, error } = await cliente
+        .from('nota_jugador_partido').select('id_jugador, nota')
+        .eq('id_partido', idPartido).order('nota', { ascending: false });
+      if (error) return;
+      $('cuerpo-notas').replaceChildren(...data.map((n) => el('tr', {},
+        el('td', {}, nombreJugador(n.id_jugador)),
+        el('td', { className: 'numero ' + (n.nota < 5 ? 'negativo' : 'positivo') }, Number(n.nota).toFixed(2)))));
+    }
+
+    $('sel-equipo').addEventListener('change', cambiarEquipo);
+    $('sel-partido').addEventListener('change', cambiarPartido);
+    iniciar();
+  </script>
+</body>
+</html>
