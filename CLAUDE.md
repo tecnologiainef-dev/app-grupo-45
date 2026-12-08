@@ -40,6 +40,13 @@ const supabase = window.supabase.createClient(
 ```
 
 Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`.
+Pendiente de aprobación: `004_insertar_puntuacion` (añadir puntuaciones desde la página).
+
+## Página (`public/index.html`)
+
+Login con email y contraseña de Supabase (las cuentas se crean en el panel:
+Authentication → Users), tabla `puntuacion` y formulario para añadir una
+acción. supabase-js se carga desde `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`.
 
 ## Modelo de datos
 

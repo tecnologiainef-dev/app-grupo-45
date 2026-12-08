@@ -3,10 +3,217 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App Grupo XX</title>
+  <title>Puntuaciones · App grupo 45</title>
+
+  <!-- ============ 1. ESTILOS ============ -->
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+      background: #f4f6f4;
+      color: #1d2b1f;
+    }
+    h1 { font-size: 1.4rem; }
+    section {
+      background: white;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    label { display: block; margin-top: 10px; font-weight: 600; }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px;
+      margin-top: 4px;
+      font-size: 1rem;
+      border: 1px solid #b8c4b9;
+      border-radius: 6px;
+    }
+    button {
+      margin-top: 14px;
+      padding: 10px 16px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 6px;
+      background: #1f7a3a;
+      color: white;
+      cursor: pointer;
+    }
+    button.secundario { background: #6b7a6d; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8e3; }
+    td.numero, th.numero { text-align: right; }
+    .positivo { color: #1f7a3a; }
+    .negativo { color: #b3261e; }
+    .mensaje { margin-top: 10px; min-height: 1.2em; }
+    .error { color: #b3261e; }
+    .oculto { display: none; }
+  </style>
 </head>
 <body>
-  <h1>App Grupo XX</h1>
-  <p>¡La aplicación está funcionando en Cloudflare!</p>
+  <h1>Puntuaciones de las acciones</h1>
+
+  <!-- ============ 2. PANTALLA DE LOGIN ============ -->
+  <section id="pantalla-login">
+    <h2>Iniciar sesión</h2>
+    <form id="form-login">
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username">
+
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" required autocomplete="current-password">
+
+      <button type="submit">Entrar</button>
+      <p id="mensaje-login" class="mensaje"></p>
+    </form>
+  </section>
+
+  <!-- ============ 3. PANTALLA PRINCIPAL (solo con sesión) ============ -->
+  <div id="pantalla-app" class="oculto">
+    <section>
+      <h2>Acciones y puntos</h2>
+      <table>
+        <thead>
+          <tr><th>Acción</th><th class="numero">Puntos</th></tr>
+        </thead>
+        <tbody id="cuerpo-tabla"></tbody>
+      </table>
+      <p id="mensaje-tabla" class="mensaje"></p>
+    </section>
+
+    <section>
+      <h2>Añadir acción</h2>
+      <form id="form-nueva">
+        <label for="tipo_accion">Tipo de acción</label>
+        <input id="tipo_accion" type="text" required placeholder="p. ej. gol">
+
+        <label for="puntos">Puntos (negativo si resta)</label>
+        <input id="puntos" type="number" required step="0.01" min="-99.99" max="99.99" placeholder="p. ej. 1.5">
+
+        <button type="submit">Guardar</button>
+        <p id="mensaje-nueva" class="mensaje"></p>
+      </form>
+    </section>
+
+    <button id="boton-salir" class="secundario">Cerrar sesión</button>
+  </div>
+
+  <!-- ============ 4. SUPABASE DESDE UN CDN ============ -->
+  <!-- Carga la librería supabase-js. Crea la variable global "supabase". -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- ============ 5. NUESTRO CÓDIGO ============ -->
+  <script>
+    // 5.1 Conexión con nuestro proyecto (datos de CLAUDE.md).
+    // La publishable key es pública: la seguridad la ponen las políticas RLS.
+    const SUPABASE_URL = 'https://nncbopqhqbxvyicclxpn.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4';
+    const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // 5.2 Atajos a los elementos de la página.
+    const pantallaLogin = document.getElementById('pantalla-login');
+    const pantallaApp   = document.getElementById('pantalla-app');
+    const cuerpoTabla   = document.getElementById('cuerpo-tabla');
+
+    // Escribe un mensaje (en rojo si es un error).
+    function mostrarMensaje(id, texto, esError) {
+      const p = document.getElementById(id);
+      p.textContent = texto;
+      p.classList.toggle('error', Boolean(esError));
+    }
+
+    // 5.3 Leer la tabla "puntuacion" y pintarla.
+    async function cargarPuntuaciones() {
+      mostrarMensaje('mensaje-tabla', 'Cargando...');
+      const { data, error } = await cliente
+        .from('puntuacion')
+        .select('tipo_accion, puntos')
+        .order('tipo_accion');
+
+      if (error) {
+        mostrarMensaje('mensaje-tabla', 'No se pudo cargar: ' + error.message, true);
+        return;
+      }
+
+      cuerpoTabla.innerHTML = '';                // vaciar la tabla
+      for (const fila of data) {
+        const tr = document.createElement('tr');
+
+        const celdaAccion = document.createElement('td');
+        celdaAccion.textContent = fila.tipo_accion;   // textContent: seguro, no interpreta HTML
+
+        const celdaPuntos = document.createElement('td');
+        const puntos = Number(fila.puntos);
+        celdaPuntos.textContent = (puntos > 0 ? '+' : '') + puntos;
+        celdaPuntos.className = 'numero ' + (puntos < 0 ? 'negativo' : 'positivo');
+
+        tr.append(celdaAccion, celdaPuntos);
+        cuerpoTabla.append(tr);
+      }
+      mostrarMensaje('mensaje-tabla', data.length === 0 ? 'Todavía no hay acciones.' : '');
+    }
+
+    // 5.4 Enseñar una pantalla u otra según haya sesión o no.
+    function mostrarPantalla(sesion) {
+      pantallaLogin.classList.toggle('oculto', Boolean(sesion));
+      pantallaApp.classList.toggle('oculto', !sesion);
+      if (sesion) cargarPuntuaciones();
+    }
+
+    // 5.5 Formulario de login.
+    document.getElementById('form-login').addEventListener('submit', async (evento) => {
+      evento.preventDefault();                   // que el navegador no recargue la página
+      mostrarMensaje('mensaje-login', 'Entrando...');
+      const { data, error } = await cliente.auth.signInWithPassword({
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+      });
+      if (error) {
+        mostrarMensaje('mensaje-login', 'Email o contraseña incorrectos.', true);
+        return;
+      }
+      mostrarMensaje('mensaje-login', '');
+      mostrarPantalla(data.session);
+    });
+
+    // 5.6 Formulario para añadir una acción nueva.
+    document.getElementById('form-nueva').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const nueva = {
+        tipo_accion: document.getElementById('tipo_accion').value.trim(),
+        puntos: Number(document.getElementById('puntos').value),
+      };
+
+      const { error } = await cliente.from('puntuacion').insert(nueva);
+
+      if (error) {
+        // 23505 = el tipo_accion ya existe (es la clave primaria).
+        // 42501 = las políticas RLS no permiten añadir.
+        const textos = {
+          '23505': 'Esa acción ya existe.',
+          '42501': 'No tienes permiso para añadir acciones.',
+        };
+        mostrarMensaje('mensaje-nueva', textos[error.code] || 'No se pudo guardar: ' + error.message, true);
+        return;
+      }
+
+      evento.target.reset();                     // vaciar el formulario
+      mostrarMensaje('mensaje-nueva', 'Acción guardada.');
+      cargarPuntuaciones();
+    });
+
+    // 5.7 Cerrar sesión.
+    document.getElementById('boton-salir').addEventListener('click', async () => {
+      await cliente.auth.signOut();
+      mostrarPantalla(null);
+    });
+
+    // 5.8 Al abrir la página: si ya había sesión guardada, entrar directamente.
+    cliente.auth.getSession().then(({ data }) => mostrarPantalla(data.session));
+  </script>
 </body>
 </html>
