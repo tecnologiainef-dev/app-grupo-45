@@ -43,7 +43,6 @@
       color: white;
       cursor: pointer;
     }
-    button.secundario { background: #6b7a6d; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e8e3; }
     td.numero, th.numero { text-align: right; }
@@ -51,29 +50,13 @@
     .negativo { color: #b3261e; }
     .mensaje { margin-top: 10px; min-height: 1.2em; }
     .error { color: #b3261e; }
-    .oculto { display: none; }
   </style>
 </head>
 <body>
   <h1>Puntuaciones de las acciones</h1>
 
-  <!-- ============ 2. PANTALLA DE LOGIN ============ -->
-  <section id="pantalla-login">
-    <h2>Iniciar sesión</h2>
-    <form id="form-login">
-      <label for="email">Email</label>
-      <input id="email" type="email" required autocomplete="username">
-
-      <label for="password">Contraseña</label>
-      <input id="password" type="password" required autocomplete="current-password">
-
-      <button type="submit">Entrar</button>
-      <p id="mensaje-login" class="mensaje"></p>
-    </form>
-  </section>
-
-  <!-- ============ 3. PANTALLA PRINCIPAL (solo con sesión) ============ -->
-  <div id="pantalla-app" class="oculto">
+  <!-- ============ 2. CONTENIDO: TABLA Y FORMULARIO ============ -->
+  <main>
     <section>
       <h2>Acciones y puntos</h2>
       <table>
@@ -98,26 +81,22 @@
         <p id="mensaje-nueva" class="mensaje"></p>
       </form>
     </section>
+  </main>
 
-    <button id="boton-salir" class="secundario">Cerrar sesión</button>
-  </div>
-
-  <!-- ============ 4. SUPABASE DESDE UN CDN ============ -->
+  <!-- ============ 3. SUPABASE DESDE UN CDN ============ -->
   <!-- Carga la librería supabase-js. Crea la variable global "supabase". -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- ============ 5. NUESTRO CÓDIGO ============ -->
+  <!-- ============ 4. NUESTRO CÓDIGO ============ -->
   <script>
-    // 5.1 Conexión con nuestro proyecto (datos de CLAUDE.md).
+    // 4.1 Conexión con nuestro proyecto (datos de CLAUDE.md).
     // La publishable key es pública: la seguridad la ponen las políticas RLS.
     const SUPABASE_URL = 'https://nncbopqhqbxvyicclxpn.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4';
     const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // 5.2 Atajos a los elementos de la página.
-    const pantallaLogin = document.getElementById('pantalla-login');
-    const pantallaApp   = document.getElementById('pantalla-app');
-    const cuerpoTabla   = document.getElementById('cuerpo-tabla');
+    // 4.2 Atajo a la tabla de la página.
+    const cuerpoTabla = document.getElementById('cuerpo-tabla');
 
     // Escribe un mensaje (en rojo si es un error).
     function mostrarMensaje(id, texto, esError) {
@@ -126,7 +105,7 @@
       p.classList.toggle('error', Boolean(esError));
     }
 
-    // 5.3 Leer la tabla "puntuacion" y pintarla.
+    // 4.3 Leer la tabla "puntuacion" y pintarla.
     async function cargarPuntuaciones() {
       mostrarMensaje('mensaje-tabla', 'Cargando...');
       const { data, error } = await cliente
@@ -157,30 +136,7 @@
       mostrarMensaje('mensaje-tabla', data.length === 0 ? 'Todavía no hay acciones.' : '');
     }
 
-    // 5.4 Enseñar una pantalla u otra según haya sesión o no.
-    function mostrarPantalla(sesion) {
-      pantallaLogin.classList.toggle('oculto', Boolean(sesion));
-      pantallaApp.classList.toggle('oculto', !sesion);
-      if (sesion) cargarPuntuaciones();
-    }
-
-    // 5.5 Formulario de login.
-    document.getElementById('form-login').addEventListener('submit', async (evento) => {
-      evento.preventDefault();                   // que el navegador no recargue la página
-      mostrarMensaje('mensaje-login', 'Entrando...');
-      const { data, error } = await cliente.auth.signInWithPassword({
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value,
-      });
-      if (error) {
-        mostrarMensaje('mensaje-login', 'Email o contraseña incorrectos.', true);
-        return;
-      }
-      mostrarMensaje('mensaje-login', '');
-      mostrarPantalla(data.session);
-    });
-
-    // 5.6 Formulario para añadir una acción nueva.
+    // 4.4 Formulario para añadir una acción nueva.
     document.getElementById('form-nueva').addEventListener('submit', async (evento) => {
       evento.preventDefault();
       const nueva = {
@@ -195,7 +151,7 @@
         // 42501 = las políticas RLS no permiten añadir.
         const textos = {
           '23505': 'Esa acción ya existe.',
-          '42501': 'No tienes permiso para añadir acciones.',
+          '42501': 'La base de datos no permite añadir acciones.',
         };
         mostrarMensaje('mensaje-nueva', textos[error.code] || 'No se pudo guardar: ' + error.message, true);
         return;
@@ -206,14 +162,8 @@
       cargarPuntuaciones();
     });
 
-    // 5.7 Cerrar sesión.
-    document.getElementById('boton-salir').addEventListener('click', async () => {
-      await cliente.auth.signOut();
-      mostrarPantalla(null);
-    });
-
-    // 5.8 Al abrir la página: si ya había sesión guardada, entrar directamente.
-    cliente.auth.getSession().then(({ data }) => mostrarPantalla(data.session));
+    // 4.5 Al abrir la página, cargar la tabla.
+    cargarPuntuaciones();
   </script>
 </body>
 </html>
