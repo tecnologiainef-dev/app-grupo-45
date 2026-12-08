@@ -39,7 +39,7 @@ Nombres en español, en minúsculas y sin tildes.
 | `pertenece` | (`id_equipo`, `id_jugador`) | → equipo, jugador | N:M equipo–jugador, con `dorsal` (no es único, puede cambiar) |
 | `partido` | `id_partido` | → equipo, competicion | Cada partido de un equipo |
 | `participa` | (`id_partido`, `id_jugador`) | → partido, jugador | N:M partido–jugador, con `titularidad` y `posicion` |
-| `acciones` | `id_accion` | → partido, jugador, puntuacion, participa | Cada acción de un jugador en un partido, en `minuto` y `segundo` (números) |
+| `acciones` | `id_accion` | → partido, jugador, puntuacion, participa | Cada acción de un jugador en un partido, con `minuto` y `segundo` (números) |
 
 Relaciones: equipo 1:N partido · competicion 1:N partido · partido 1:N acciones ·
 jugador 1:N acciones · puntuacion 1:N acciones.
@@ -52,8 +52,6 @@ en el momento como `5 + suma de los puntos` de sus acciones en ese partido,
 limitada entre 0 y 10. Está en la vista `nota_jugador_partido`
 (`003_nota.sql`). `puntos` admite decimales y negativos.
 
-Diferencia con el diagrama: `minuto_segundo` está separado en `minuto` y
-`segundo` (números).
 
 Seguridad (`002_seguridad.sql`): RLS activado en todas las tablas. Sin sesión
 no se ve nada; con sesión se puede leer todo.
