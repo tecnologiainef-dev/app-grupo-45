@@ -39,7 +39,12 @@ const supabase = window.supabase.createClient(
 );
 ```
 
-Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`.
+Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`, `004_puntuacion_publica`.
+
+## Página (`public/index.html`)
+
+Sin login: muestra la tabla `puntuacion` y un formulario para añadir una
+acción. supabase-js se carga desde `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`.
 
 ## Modelo de datos
 
@@ -71,10 +76,12 @@ limitada entre 0 y 10. Está en la vista `nota_jugador_partido`
 (`003_nota.sql`). `puntos` admite decimales y negativos.
 
 
-Seguridad (`002_seguridad.sql`): RLS activado en todas las tablas. Sin sesión
-no se ve nada; con sesión se puede leer todo.
-No hay diferencia entre usuarios entrenadores y jugadores, y desde la app no se
-puede escribir: los datos se cargan desde el panel de Supabase.
+Seguridad (`002_seguridad.sql`, `004_puntuacion_publica.sql`): RLS activado en
+todas las tablas. No hay diferencia entre usuarios entrenadores y jugadores.
+- `puntuacion`: cualquiera, con o sin sesión, puede leer y añadir filas
+  (no modificar ni borrar).
+- Resto de tablas: sin sesión no se ve nada; con sesión se puede leer todo;
+  nadie escribe desde la app (los datos se cargan desde el panel de Supabase).
 
 ## Reglas para Claude
 
