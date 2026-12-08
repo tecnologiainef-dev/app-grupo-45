@@ -32,19 +32,43 @@ partido: cada acción suma o resta según los puntos que tiene asignados.
 La publishable key es pública por diseño: va en el código de la app y la
 seguridad la ponen las políticas RLS. La secret key nunca se anota aquí.
 
-```js
-const supabase = window.supabase.createClient(
-  'https://nncbopqhqbxvyicclxpn.supabase.co',
-  'sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4'
-);
-```
+El cliente se crea una sola vez, en `public/js/comun.js` (variable `cliente`).
 
-Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`, `004_puntuacion_publica`.
+Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`,
+`004_puntuacion_publica` (deshecha por la 005), `005_usuarios_y_permisos`,
+`006_listas_cerradas`.
 
-## Página (`public/index.html`)
+Datos de ejemplo cargados: `supabase/datos_ejemplo.sql` (equipo "CD Ejemplo",
+entrenador ficticio con DNI `00000000T`, 18 jugadores, 2 partidos). Se puede
+volver a ejecutar en el SQL Editor: borra el ejemplo anterior y lo crea de nuevo.
 
-Sin login: muestra la tabla `puntuacion` y un formulario para añadir una
-acción. supabase-js se carga desde `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`.
+### Dar de alta una cuenta
+
+1. En el panel: *Authentication → Users → Add user* (email y contraseña).
+2. Copiar el *User UID* de la cuenta y enlazarlo a su persona en el SQL Editor:
+   ```sql
+   update entrenador set id_usuario = 'UID-DE-LA-CUENTA' where dni = '00000000T';
+   update jugador    set id_usuario = 'UID-DE-LA-CUENTA' where id_jugador = 10;
+   ```
+   Una cuenta sin enlazar puede iniciar sesión, pero no ve ningún dato.
+3. El registro libre debe estar desactivado: *Authentication → Sign In /
+   Providers → Allow new users to sign up* = off.
+
+## Páginas (`public/`)
+
+Todas exigen iniciar sesión. Cada página carga, en este orden, supabase-js desde
+`https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`, `js/comun.js` y su propio
+`<script>`; y los estilos de `css/estilos.css`.
+
+| Archivo | Quién | Qué hace |
+|---|---|---|
+| `index.html` | todos | Login y menú (el enlace de entrenador solo lo ve un entrenador) |
+| `puntuaciones.html` | jugador y entrenador | Lista de acciones con sus puntos (solo lectura) |
+| `entrenador.html` | solo entrenador | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
+| `js/comun.js` | — | Cliente de Supabase, listas de posiciones y acciones (nombre e icono), ayudas (`el`, `mostrarMensaje`, `textoError`, `exigirSesion`, `obtenerPerfil`) |
+| `css/estilos.css` | — | Estilos comunes, primero para móvil |
+
+Los textos se pintan siempre con `el(...)` / `textContent`, nunca con `innerHTML`.
 
 ## Modelo de datos
 
@@ -53,9 +77,9 @@ Nombres en español, en minúsculas y sin tildes.
 
 | Tabla | Clave primaria | Claves foráneas | Qué guarda |
 |---|---|---|---|
-| `entrenador` | `dni` | — | Entrenadores (en las pantallas se muestra el nombre, nunca el DNI) |
+| `entrenador` | `dni` | `id_usuario` → auth.users | Entrenadores (en las pantallas se muestra el nombre, nunca el DNI) |
 | `equipo` | `id_equipo` | — | Un equipo en una temporada y categoría (`categoria_sexo`: `masculino` o `femenino`) |
-| `jugador` | `id_jugador` | — | Jugadores |
+| `jugador` | `id_jugador` | `id_usuario` → auth.users | Jugadores |
 | `competicion` | `id_competicion` | — | Ligas, copas, amistosos… |
 | `puntuacion` | `tipo_accion` | — | Catálogo de acciones y sus puntos (+/−) |
 | `dirige` | (`dni`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
@@ -75,13 +99,27 @@ en el momento como `5 + suma de los puntos` de sus acciones en ese partido,
 limitada entre 0 y 10. Está en la vista `nota_jugador_partido`
 (`003_nota.sql`). `puntos` admite decimales y negativos.
 
+**Listas cerradas** (`006_listas_cerradas.sql`, y en `public/js/comun.js` con
+nombre e icono):
+- `participa.posicion`: `POR`, `LD`, `DFC`, `LI`, `MCD`, `MC`, `MCO`, `ED`, `EI`, `DC`.
+- `puntuacion.tipo_accion` (puntos iniciales, se ajustan en el panel):
+  `gol` +1.5, `asistencia` +1, `penalti_parado` +1.5, `parada` +0.5,
+  `ocasion_creada` +0.5, `tiro_a_puerta` +0.25, `regate_exitoso` +0.25,
+  `recuperacion` +0.25, `perdida` −0.25, `falta_cometida` −0.25,
+  `tarjeta_amarilla` −0.5, `penalti_cometido` −1, `penalti_fallado` −1,
+  `gol_en_propia` −1.5, `tarjeta_roja` −2.
+Añadir un valor nuevo a una lista requiere una migración (y actualizar `comun.js`).
 
-Seguridad (`002_seguridad.sql`, `004_puntuacion_publica.sql`): RLS activado en
-todas las tablas. No hay diferencia entre usuarios entrenadores y jugadores.
-- `puntuacion`: cualquiera, con o sin sesión, puede leer y añadir filas
-  (no modificar ni borrar).
-- Resto de tablas: sin sesión no se ve nada; con sesión se puede leer todo;
-  nadie escribe desde la app (los datos se cargan desde el panel de Supabase).
+Seguridad (`002_seguridad.sql`, `005_usuarios_y_permisos.sql`): RLS activado en
+todas las tablas. Funciones de ayuda en el esquema `privado` (no publicado en la
+API): `tiene_perfil()`, `dirige_equipo(id)`, `dirige_partido(id)`.
+- Sin sesión, o con una cuenta no enlazada: no se ve nada.
+- Jugador o entrenador: leer todas las tablas y la vista de notas.
+- Entrenador, solo en los equipos que dirige (`dirige`): crear y modificar
+  `partido`; añadir, modificar y quitar en `participa`; añadir y borrar en
+  `acciones`.
+- Nadie modifica `puntuacion`, `equipo`, `jugador`, etc. desde la app: se hace
+  en el panel de Supabase.
 
 ## Reglas para Claude
 
