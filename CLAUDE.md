@@ -23,6 +23,24 @@ partido: cada acción suma o resta según los puntos que tiene asignados.
 - Base de datos en **Supabase** (PostgreSQL). Las migraciones están en
   `supabase/migraciones/`, numeradas y en orden (`001_...`, `002_...`).
 
+## Proyecto de Supabase
+
+- Proyecto: `app-grupo-45` (plan gratuito, región `eu-central-1`, Fráncfort).
+- Project URL: `https://nncbopqhqbxvyicclxpn.supabase.co`
+- Publishable key: `sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4`
+
+La publishable key es pública por diseño: va en el código de la app y la
+seguridad la ponen las políticas RLS. La secret key nunca se anota aquí.
+
+```js
+const supabase = window.supabase.createClient(
+  'https://nncbopqhqbxvyicclxpn.supabase.co',
+  'sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4'
+);
+```
+
+Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`.
+
 ## Modelo de datos
 
 Diagrama: `docs/modelo-er.png`. SQL: `supabase/migraciones/001_tablas.sql`.
