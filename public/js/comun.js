@@ -51,37 +51,34 @@ function formatearPuntos(puntos) {
 }
 
 // ---------------------------------------------------------------------
-// 2. Sesión y tipo de cuenta
+// 2. Sesión (solo los entrenadores tienen cuenta)
+// Ver datos NO necesita sesión. Solo hace falta para registrar partidos.
 // ---------------------------------------------------------------------
 
-// Busca quién es la cuenta que ha iniciado sesión.
-// Devuelve { tipo: 'entrenador' | 'jugador' | null, persona }.
+// Busca el entrenador enlazado a esta cuenta.
+// Devuelve { tipo: 'entrenador', persona } o null si la cuenta aún no
+// está enlazada (no ha canjeado su código de invitación).
 // (El DNI se lee para trabajar con "dirige", pero NUNCA se enseña.)
 async function obtenerPerfil(usuario) {
-  const entrenador = await cliente
+  const { data } = await cliente
     .from('entrenador').select('dni, nombre_apellidos')
     .eq('id_usuario', usuario.id).maybeSingle();
-  if (entrenador.data) return { tipo: 'entrenador', persona: entrenador.data };
-
-  const jugador = await cliente
-    .from('jugador').select('id_jugador, nombre_apellidos')
-    .eq('id_usuario', usuario.id).maybeSingle();
-  if (jugador.data) return { tipo: 'jugador', persona: jugador.data };
-
-  return { tipo: null, persona: null };
+  return data ? { tipo: 'entrenador', persona: data } : null;
 }
 
-// Para las páginas que exigen sesión: si no hay, vuelve al login.
-// "soloEntrenador" = además, la cuenta tiene que ser de un entrenador.
-async function exigirSesion({ soloEntrenador = false } = {}) {
+// Perfil de quien usa la app ahora mismo, o null si no ha iniciado
+// sesión (o su cuenta no está enlazada). Para las páginas públicas.
+async function perfilActual() {
   const { data } = await cliente.auth.getSession();
-  if (!data.session) {
-    window.location.href = 'index.html';
-    return null;
-  }
-  const perfil = await obtenerPerfil(data.session.user);
-  if (!perfil.tipo || (soloEntrenador && perfil.tipo !== 'entrenador')) {
-    window.location.href = 'index.html';
+  return data.session ? obtenerPerfil(data.session.user) : null;
+}
+
+// Para la página de registrar: sin sesión de entrenador, lleva a
+// acceso.html (iniciar sesión, registrarse o canjear el código).
+async function exigirEntrenador() {
+  const perfil = await perfilActual();
+  if (!perfil) {
+    window.location.href = 'acceso.html';
     return null;
   }
   return perfil;
@@ -93,10 +90,11 @@ async function cerrarSesion() {
 }
 
 // ---------------------------------------------------------------------
-// 3. Menú inferior (igual en todas las páginas con sesión)
+// 3. Menú inferior (igual en todas las páginas)
+// "perfil" = el de perfilActual() (null si no hay sesión de entrenador).
 // "activa" = archivo de la página actual, para resaltarla.
-// El enlace de entrenador solo lo ve un entrenador (y aunque alguien
-// abriera la página a mano, RLS no le dejaría guardar nada).
+// Sin sesión: Inicio, Partidos, Puntos y Entrar.
+// Entrenador: además Registrar y Salir.
 // ---------------------------------------------------------------------
 function pintarMenu(perfil, activa) {
   const enlaces = [
@@ -104,29 +102,31 @@ function pintarMenu(perfil, activa) {
     ['partidos.html', '📅', 'Partidos'],
     ['puntuaciones.html', '📋', 'Puntos'],
   ];
-  if (perfil.tipo === 'entrenador') enlaces.push(['entrenador.html', '🧑‍🏫', 'Registrar']);
+  if (perfil) enlaces.push(['entrenador.html', '🧑‍🏫', 'Registrar']);
+  else enlaces.push(['acceso.html', '🔑', 'Entrar']);
 
-  const salir = el('button', { type: 'button' }, el('span', {}, '🚪'), 'Salir');
-  salir.addEventListener('click', cerrarSesion);
-
-  document.body.append(el('nav', { className: 'menu-inferior' },
-    ...enlaces.map(([archivo, icono, texto]) =>
-      el('a', { href: archivo, className: archivo === activa ? 'activa' : '' }, el('span', {}, icono), texto)),
-    salir));
+  const botones = enlaces.map(([archivo, icono, texto]) =>
+    el('a', { href: archivo, className: archivo === activa ? 'activa' : '' }, el('span', {}, icono), texto));
+  if (perfil) {
+    const salir = el('button', { type: 'button' }, el('span', {}, '🚪'), 'Salir');
+    salir.addEventListener('click', cerrarSesion);
+    botones.push(salir);
+  }
+  document.querySelector('.menu-inferior')?.remove();   // por si ya estaba pintado
+  document.body.append(el('nav', { className: 'menu-inferior' }, ...botones));
 }
 
 // ---------------------------------------------------------------------
 // 4. Equipo elegido (el mismo en todas las páginas)
-// Entrenador: los equipos que dirige. Jugador: los equipos a los que
-// pertenece. El elegido se recuerda en el navegador (localStorage).
+// Cualquiera puede ver todos los equipos. El elegido se recuerda en el
+// navegador (localStorage).
 // ---------------------------------------------------------------------
-async function equiposDelPerfil(perfil) {
-  const consulta = perfil.tipo === 'entrenador'
-    ? cliente.from('dirige').select('equipo(id_equipo, nombre, temporada)').eq('dni', perfil.persona.dni)
-    : cliente.from('pertenece').select('equipo(id_equipo, nombre, temporada)').eq('id_jugador', perfil.persona.id_jugador);
-  const { data, error } = await consulta;
+async function todosLosEquipos() {
+  const { data, error } = await cliente
+    .from('equipo').select('id_equipo, nombre, temporada')
+    .order('nombre').order('temporada', { ascending: false });
   if (error) throw error;
-  return data.map((fila) => fila.equipo);
+  return data;
 }
 
 // Rellena el desplegable (si hay más de un equipo) y devuelve el id elegido.

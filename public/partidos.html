@@ -83,16 +83,15 @@
     }
 
     async function iniciar() {
-      const perfil = await exigirSesion();     // sin sesión, vuelve al login
-      if (!perfil) return;
-      pintarMenu(perfil, 'partidos.html');
+      // Página pública: no hace falta iniciar sesión.
+      pintarMenu(await perfilActual(), 'partidos.html');
 
-      const equipos = await equiposDelPerfil(perfil);
+      const equipos = await todosLosEquipos();
       if (equipos.length === 0) {
         $('sel-equipo').parentElement.classList.add('oculto');
         $('seccion-proximos').classList.add('oculto');
         $('seccion-jugados').classList.add('oculto');
-        return mostrarMensaje('mensaje-partidos', 'Todavía no estás en ningún equipo.', true);
+        return mostrarMensaje('mensaje-partidos', 'Todavía no hay ningún equipo.', true);
       }
       cargarEquipo(pintarSelectorEquipo('sel-equipo', equipos, cargarEquipo));
     }

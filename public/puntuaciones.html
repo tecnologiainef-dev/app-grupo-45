@@ -25,10 +25,8 @@
   <script src="js/comun.js"></script>
   <script>
     async function cargar() {
-      // Sin sesión (o sin perfil), exigirSesion lleva al login.
-      const perfil = await exigirSesion();
-      if (!perfil) return;
-      pintarMenu(perfil, 'puntuaciones.html');
+      // Página pública: no hace falta iniciar sesión.
+      pintarMenu(await perfilActual(), 'puntuaciones.html');
 
       mostrarMensaje('mensaje-tabla', 'Cargando...');
       const { data, error } = await cliente

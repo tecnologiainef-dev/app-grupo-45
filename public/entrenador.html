@@ -129,7 +129,7 @@
     // 1. Al abrir: comprobar que es entrenador y cargar sus equipos
     // ================================================================
     async function iniciar() {
-      perfil = await exigirSesion({ soloEntrenador: true });
+      perfil = await exigirEntrenador();   // sin sesión de entrenador, va a acceso.html
       if (!perfil) return;
       $('nombre-entrenador').textContent = perfil.persona.nombre_apellidos;
       pintarMenu(perfil, 'entrenador.html');

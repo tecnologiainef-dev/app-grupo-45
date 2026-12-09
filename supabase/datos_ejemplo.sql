@@ -7,7 +7,13 @@
 -- Se puede ejecutar varias veces: primero borra el ejemplo anterior
 -- (todo lo que cuelga del equipo "CD Ejemplo") y luego lo crea de nuevo.
 -- No toca ningún otro dato. Ejecutar en el SQL Editor de Supabase
--- (requiere 006_listas_cerradas.sql, que crea los tipos de acción).
+-- (requiere 006_listas_cerradas.sql, que crea los tipos de acción, y
+-- 007_acceso_publico_e_invitaciones.sql, que crea codigo_invitacion).
+--
+-- El entrenador de ejemplo recibe un código de invitación al azar: se ve
+-- en Table Editor -> entrenador -> codigo_invitacion. Ojo: volver a
+-- ejecutar este archivo lo borra y lo crea de nuevo, así que pierde la
+-- cuenta enlazada y recibe un código nuevo.
 --
 -- Notas que salen (5 + puntos, entre 0 y 10):
 --   * Partido 1: Diego Torres mete 4 goles y da 1 asistencia -> 12 -> 10.
@@ -51,7 +57,9 @@ begin
   insert into competicion (nombre, tipo) values ('Liga de Ejemplo', 'liga')
   returning id_competicion into v_comp;
 
-  insert into entrenador (dni, nombre_apellidos) values ('00000000T', 'Carlos Ejemplo');
+  -- Código de invitación: 8 letras/números al azar (en mayúsculas).
+  insert into entrenador (dni, nombre_apellidos, codigo_invitacion)
+  values ('00000000T', 'Carlos Ejemplo', upper(substr(md5(random()::text), 1, 8)));
   insert into dirige (dni, id_equipo, tipo_entrenador) values ('00000000T', v_equipo, 'principal');
 
   -- 3. Jugadores y plantilla (pertenece, con dorsal) ------------------------
