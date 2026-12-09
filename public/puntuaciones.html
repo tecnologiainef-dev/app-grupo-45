@@ -7,12 +7,7 @@
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-  <header>
-    <div>
-      <h1>Puntos de cada acción</h1>
-      <a href="index.html">← Volver</a>
-    </div>
-  </header>
+  <h1>Puntos de cada acción</h1>
 
   <section>
     <p class="subtitulo">La nota de cada jugador en un partido empieza en 5 y suma
@@ -25,11 +20,15 @@
   </section>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/listas.js"></script>
   <script src="js/comun.js"></script>
   <script>
     async function cargar() {
       // Sin sesión (o sin perfil), exigirSesion lleva al login.
-      if (!await exigirSesion()) return;
+      const perfil = await exigirSesion();
+      if (!perfil) return;
+      pintarMenu(perfil, 'puntuaciones.html');
 
       mostrarMensaje('mensaje-tabla', 'Cargando...');
       const { data, error } = await cliente

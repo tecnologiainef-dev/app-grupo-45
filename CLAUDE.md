@@ -32,7 +32,7 @@ partido: cada acción suma o resta según los puntos que tiene asignados.
 La publishable key es pública por diseño: va en el código de la app y la
 seguridad la ponen las políticas RLS. La secret key nunca se anota aquí.
 
-El cliente se crea una sola vez, en `public/js/comun.js` (variable `cliente`).
+El cliente se crea una sola vez, en `public/js/supabase.js` (variable `cliente`).
 
 Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`,
 `004_puntuacion_publica` (deshecha por la 005), `005_usuarios_y_permisos`,
@@ -56,16 +56,21 @@ volver a ejecutar en el SQL Editor: borra el ejemplo anterior y lo crea de nuevo
 
 ## Páginas (`public/`)
 
-Todas exigen iniciar sesión. Cada página carga, en este orden, supabase-js desde
-`https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`, `js/comun.js` y su propio
-`<script>`; y los estilos de `css/estilos.css`.
+Todas exigen iniciar sesión y tienen el mismo menú inferior (`pintarMenu`). Cada
+página carga, en este orden, supabase-js desde
+`https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`, `js/supabase.js`,
+`js/listas.js`, `js/comun.js` y su propio `<script>`; y los estilos de
+`css/estilos.css`. El equipo elegido se recuerda entre páginas (localStorage).
 
 | Archivo | Quién | Qué hace |
 |---|---|---|
-| `index.html` | todos | Login y menú (el enlace de entrenador solo lo ve un entrenador) |
+| `index.html` | todos | Login e inicio: datos del equipo, entrenadores (sin DNI), balance V/E/D, último y próximo partido, competiciones |
+| `partidos.html` | jugador y entrenador | Partidos del equipo (próximos y jugados), filtro por competición |
 | `puntuaciones.html` | jugador y entrenador | Lista de acciones con sus puntos (solo lectura) |
-| `entrenador.html` | solo entrenador | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
-| `js/comun.js` | — | Cliente de Supabase, listas de posiciones y acciones (nombre e icono), ayudas (`el`, `mostrarMensaje`, `textoError`, `exigirSesion`, `obtenerPerfil`) |
+| `entrenador.html` | solo entrenador (menú: Registrar) | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
+| `js/supabase.js` | — | Cliente de Supabase (URL y publishable key) |
+| `js/listas.js` | — | Listas de posiciones y acciones (nombre e icono) |
+| `js/comun.js` | — | Ayudas (`el`, `mostrarMensaje`, `textoError`, `exigirSesion`, `obtenerPerfil`, `pintarMenu`, `equiposDelPerfil`, `pintarSelectorEquipo`, `resultadoPartido`, `formatearFecha`) |
 | `css/estilos.css` | — | Estilos comunes, primero para móvil |
 
 Los textos se pintan siempre con `el(...)` / `textContent`, nunca con `innerHTML`.

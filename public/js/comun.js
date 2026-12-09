@@ -1,63 +1,11 @@
 // =====================================================================
-// comun.js — código que comparten todas las páginas.
-// Se carga DESPUÉS de supabase-js (CDN) y ANTES del código de cada página:
-//   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-//   <script src="js/comun.js"></script>
+// comun.js — ayudas que usan todas las páginas: pintar, mensajes,
+// sesión, menú y equipo elegido. Orden de carga en cada página:
+//   supabase-js (CDN) -> js/supabase.js -> js/listas.js -> js/comun.js
 // =====================================================================
 
 // ---------------------------------------------------------------------
-// 1. Conexión con Supabase (el único sitio donde están la URL y la clave)
-// La publishable key es pública: la seguridad la ponen las políticas RLS.
-// ---------------------------------------------------------------------
-const SUPABASE_URL = 'https://nncbopqhqbxvyicclxpn.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_b4qecmsxCXWYXQhqulTwxA_Cj9Qb1q4';
-const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-// ---------------------------------------------------------------------
-// 2. Listas cerradas (las mismas que en 006_listas_cerradas.sql)
-// En la base de datos se guarda el código; aquí está el nombre que se
-// enseña y el icono. Los PUNTOS no están aquí: se leen de la tabla
-// "puntuacion", así se pueden cambiar sin tocar el código.
-// ---------------------------------------------------------------------
-const POSICIONES = {
-  POR: 'Portero',
-  LD:  'Lateral derecho',
-  DFC: 'Defensa central',
-  LI:  'Lateral izquierdo',
-  MCD: 'Mediocentro defensivo',
-  MC:  'Mediocentro',
-  MCO: 'Mediapunta',
-  ED:  'Extremo derecho',
-  EI:  'Extremo izquierdo',
-  DC:  'Delantero centro',
-};
-
-const ACCIONES = {
-  gol:              { nombre: 'Gol',               icono: '⚽' },
-  asistencia:       { nombre: 'Asistencia',        icono: '👟' },
-  penalti_parado:   { nombre: 'Penalti parado',    icono: '🧤' },
-  parada:           { nombre: 'Parada',            icono: '🧤' },
-  ocasion_creada:   { nombre: 'Ocasión creada',    icono: '🎯' },
-  tiro_a_puerta:    { nombre: 'Tiro a puerta',     icono: '🎯' },
-  regate_exitoso:   { nombre: 'Regate',            icono: '💨' },
-  recuperacion:     { nombre: 'Recuperación',      icono: '🛡️' },
-  perdida:          { nombre: 'Pérdida',           icono: '↩️' },
-  falta_cometida:   { nombre: 'Falta cometida',    icono: '⚠️' },
-  tarjeta_amarilla: { nombre: 'Tarjeta amarilla',  icono: '🟨' },
-  penalti_cometido: { nombre: 'Penalti cometido',  icono: '⚠️' },
-  penalti_fallado:  { nombre: 'Penalti fallado',   icono: '❌' },
-  gol_en_propia:    { nombre: 'Gol en propia',     icono: '⚽' },
-  tarjeta_roja:     { nombre: 'Tarjeta roja',      icono: '🟥' },
-};
-
-// Nombre e icono de un tipo de acción (o el código, si no estuviera en la lista).
-function nombreAccion(tipo) {
-  const a = ACCIONES[tipo];
-  return a ? a.icono + ' ' + a.nombre : tipo;
-}
-
-// ---------------------------------------------------------------------
-// 3. Ayudas para pintar la página
+// 1. Ayudas para pintar la página
 // ---------------------------------------------------------------------
 
 // Crea un elemento HTML. Ejemplo: el('td', { className: 'numero' }, '7.5')
@@ -103,7 +51,7 @@ function formatearPuntos(puntos) {
 }
 
 // ---------------------------------------------------------------------
-// 4. Sesión y tipo de cuenta
+// 2. Sesión y tipo de cuenta
 // ---------------------------------------------------------------------
 
 // Busca quién es la cuenta que ha iniciado sesión.
@@ -142,4 +90,81 @@ async function exigirSesion({ soloEntrenador = false } = {}) {
 async function cerrarSesion() {
   await cliente.auth.signOut();
   window.location.href = 'index.html';
+}
+
+// ---------------------------------------------------------------------
+// 3. Menú inferior (igual en todas las páginas con sesión)
+// "activa" = archivo de la página actual, para resaltarla.
+// El enlace de entrenador solo lo ve un entrenador (y aunque alguien
+// abriera la página a mano, RLS no le dejaría guardar nada).
+// ---------------------------------------------------------------------
+function pintarMenu(perfil, activa) {
+  const enlaces = [
+    ['index.html', '🏠', 'Inicio'],
+    ['partidos.html', '📅', 'Partidos'],
+    ['puntuaciones.html', '📋', 'Puntos'],
+  ];
+  if (perfil.tipo === 'entrenador') enlaces.push(['entrenador.html', '🧑‍🏫', 'Registrar']);
+
+  const salir = el('button', { type: 'button' }, el('span', {}, '🚪'), 'Salir');
+  salir.addEventListener('click', cerrarSesion);
+
+  document.body.append(el('nav', { className: 'menu-inferior' },
+    ...enlaces.map(([archivo, icono, texto]) =>
+      el('a', { href: archivo, className: archivo === activa ? 'activa' : '' }, el('span', {}, icono), texto)),
+    salir));
+}
+
+// ---------------------------------------------------------------------
+// 4. Equipo elegido (el mismo en todas las páginas)
+// Entrenador: los equipos que dirige. Jugador: los equipos a los que
+// pertenece. El elegido se recuerda en el navegador (localStorage).
+// ---------------------------------------------------------------------
+async function equiposDelPerfil(perfil) {
+  const consulta = perfil.tipo === 'entrenador'
+    ? cliente.from('dirige').select('equipo(id_equipo, nombre, temporada)').eq('dni', perfil.persona.dni)
+    : cliente.from('pertenece').select('equipo(id_equipo, nombre, temporada)').eq('id_jugador', perfil.persona.id_jugador);
+  const { data, error } = await consulta;
+  if (error) throw error;
+  return data.map((fila) => fila.equipo);
+}
+
+// Rellena el desplegable (si hay más de un equipo) y devuelve el id elegido.
+// "alCambiar" se llama con el nuevo id cuando el usuario cambia de equipo.
+function pintarSelectorEquipo(idSelect, equipos, alCambiar) {
+  const select = document.getElementById(idSelect);
+  const guardado = Number(localStorage.getItem('equipo'));
+  const elegido = equipos.some((e) => e.id_equipo === guardado) ? guardado : equipos[0].id_equipo;
+
+  select.replaceChildren(...equipos.map((e) =>
+    el('option', { value: e.id_equipo }, e.nombre + ' (' + e.temporada + ')')));
+  select.value = elegido;
+  select.parentElement.classList.toggle('oculto', equipos.length < 2);   // con uno solo, no hace falta elegir
+  select.addEventListener('change', () => {
+    localStorage.setItem('equipo', select.value);
+    alCambiar(Number(select.value));
+  });
+  localStorage.setItem('equipo', elegido);
+  return elegido;
+}
+
+// Resultado de un partido desde el punto de vista del equipo:
+// 'victoria' | 'empate' | 'derrota' | null (aún sin resultado).
+function resultadoPartido(p) {
+  if (p.goles_marcados === null || p.goles_encajados === null) return null;
+  if (p.goles_marcados > p.goles_encajados) return 'victoria';
+  if (p.goles_marcados < p.goles_encajados) return 'derrota';
+  return 'empate';
+}
+
+// Fecha de hoy en formato 'AAAA-MM-DD' (hora local), para comparar con partido.fecha.
+function hoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// '2026-09-13' -> 'dom 13 sep 2026'
+function formatearFecha(fecha) {
+  return new Date(fecha + 'T12:00:00').toLocaleDateString('es-ES',
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
