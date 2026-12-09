@@ -10,31 +10,8 @@
   <h1>Rendimiento del equipo</h1>
   <p id="saludo" class="subtitulo">App del grupo 45</p>
 
-  <!-- 1. Login (se ve si NO hay sesión) -->
-  <section id="pantalla-login" class="oculto">
-    <h2>Iniciar sesión</h2>
-    <form id="form-login">
-      <label for="email">Email</label>
-      <input id="email" type="email" required autocomplete="username">
-
-      <label for="password">Contraseña</label>
-      <input id="password" type="password" required autocomplete="current-password">
-
-      <button type="submit">Entrar</button>
-      <p id="mensaje-login" class="mensaje"></p>
-    </form>
-  </section>
-
-  <!-- 2. Cuenta sin enlazar a ningún jugador ni entrenador -->
-  <section id="pantalla-sin-perfil" class="oculto">
-    <h2>Cuenta sin enlazar</h2>
-    <p>Tu cuenta todavía no está enlazada a ningún jugador ni entrenador,
-       así que no puedes ver los datos. Pide a un administrador que la enlace.</p>
-    <button id="boton-salir" class="secundario">Cerrar sesión</button>
-  </section>
-
-  <!-- 3. Inicio (con sesión de jugador o entrenador) -->
-  <div id="pantalla-inicio" class="oculto">
+  <!-- Inicio: público, no hace falta iniciar sesión -->
+  <div id="pantalla-inicio">
     <section>
       <div><label for="sel-equipo">Equipo</label><select id="sel-equipo"></select></div>
       <h2 id="equipo-nombre" style="margin-top: 10px"></h2>
@@ -72,13 +49,6 @@
   <script>
     const $ = (id) => document.getElementById(id);
 
-    // Enseña solo una de las tres pantallas.
-    function mostrar(id) {
-      for (const p of ['pantalla-login', 'pantalla-sin-perfil', 'pantalla-inicio']) {
-        $(p).classList.toggle('oculto', p !== id);
-      }
-    }
-
     // Tarjeta de un partido: rival, marcador, competición y fecha.
     function tarjetaPartido(p) {
       const resultado = resultadoPartido(p);
@@ -96,11 +66,12 @@
     async function cargarEquipo(idEquipo) {
       mostrarMensaje('mensaje-inicio', 'Cargando...');
 
-      // Datos del equipo y sus entrenadores (solo el nombre: el DNI no se pide).
+      // Datos del equipo y sus entrenadores. Los entrenadores se piden a la
+      // función entrenadores_equipo, que devuelve el nombre pero nunca el DNI.
       const [equipo, entrenadores, partidos] = await Promise.all([
         cliente.from('equipo').select('nombre, temporada, categoria_edad, categoria_sexo')
           .eq('id_equipo', idEquipo).single(),
-        cliente.from('dirige').select('tipo_entrenador, entrenador(nombre_apellidos)').eq('id_equipo', idEquipo),
+        cliente.rpc('entrenadores_equipo', { p_id_equipo: idEquipo }),
         cliente.from('partido')
           .select('fecha, hora, rival, local_o_visitante, jornada_fase, goles_marcados, goles_encajados, competicion(id_competicion, nombre, tipo)')
           .eq('id_equipo', idEquipo).order('fecha'),
@@ -114,7 +85,7 @@
         .filter(Boolean).join(' · ');
       $('equipo-entrenadores').textContent = entrenadores.data.length
         ? '🧑‍🏫 ' + entrenadores.data.map((d) =>
-            d.entrenador.nombre_apellidos + (d.tipo_entrenador ? ' (' + d.tipo_entrenador + ')' : '')).join(', ')
+            d.nombre_apellidos + (d.tipo_entrenador ? ' (' + d.tipo_entrenador + ')' : '')).join(', ')
         : 'Sin entrenadores asignados.';
 
       // Balance: cuenta victorias, empates y derrotas de los partidos con resultado.
@@ -144,39 +115,19 @@
       mostrarMensaje('mensaje-inicio', '');
     }
 
-    // Decide qué enseñar según la sesión y el tipo de cuenta.
     async function iniciar() {
-      const { data } = await cliente.auth.getSession();
-      if (!data.session) return mostrar('pantalla-login');
-
-      const perfil = await obtenerPerfil(data.session.user);
-      if (!perfil.tipo) return mostrar('pantalla-sin-perfil');
-
-      $('saludo').textContent = 'Hola, ' + perfil.persona.nombre_apellidos + ' (' + perfil.tipo + ')';
+      // Si ha entrado un entrenador, se le saluda; si no, se ve igual.
+      const perfil = await perfilActual();
+      if (perfil) $('saludo').textContent = 'Hola, ' + perfil.persona.nombre_apellidos;
       pintarMenu(perfil, 'index.html');
-      mostrar('pantalla-inicio');
 
-      const equipos = await equiposDelPerfil(perfil);
+      const equipos = await todosLosEquipos();
       if (equipos.length === 0) {
         $('sel-equipo').parentElement.classList.add('oculto');
-        return mostrarMensaje('mensaje-inicio', 'Todavía no estás en ningún equipo.', true);
+        return mostrarMensaje('mensaje-inicio', 'Todavía no hay ningún equipo.', true);
       }
       cargarEquipo(pintarSelectorEquipo('sel-equipo', equipos, cargarEquipo));
     }
-
-    $('form-login').addEventListener('submit', async (evento) => {
-      evento.preventDefault();               // que el navegador no recargue la página
-      mostrarMensaje('mensaje-login', 'Entrando...');
-      const { error } = await cliente.auth.signInWithPassword({
-        email: $('email').value,
-        password: $('password').value,
-      });
-      if (error) return mostrarMensaje('mensaje-login', 'Email o contraseña incorrectos.', true);
-      mostrarMensaje('mensaje-login', '');
-      iniciar();
-    });
-
-    $('boton-salir').addEventListener('click', cerrarSesion);
 
     iniciar();
   </script>

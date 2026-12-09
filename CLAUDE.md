@@ -36,27 +36,45 @@ El cliente se crea una sola vez, en `public/js/supabase.js` (variable `cliente`)
 
 Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`,
 `004_puntuacion_publica` (deshecha por la 005), `005_usuarios_y_permisos`,
-`006_listas_cerradas`.
+`006_listas_cerradas`, `007_acceso_publico_e_invitaciones`.
 
 Datos de ejemplo cargados: `supabase/datos_ejemplo.sql` (equipo "CD Ejemplo",
 entrenador ficticio con DNI `00000000T`, 18 jugadores, 2 partidos). Se puede
-volver a ejecutar en el SQL Editor: borra el ejemplo anterior y lo crea de nuevo.
+volver a ejecutar en el SQL Editor: borra el ejemplo anterior y lo crea de nuevo
+(ojo: el entrenador de ejemplo pierde su cuenta enlazada y recibe un código nuevo).
 
-### Dar de alta una cuenta
+### Cuentas de entrenador (código de invitación)
 
-1. En el panel: *Authentication → Users → Add user* (email y contraseña).
-2. Copiar el *User UID* de la cuenta y enlazarlo a su persona en el SQL Editor:
+Solo los entrenadores tienen cuenta; los jugadores no (ver datos no exige
+sesión). Cada entrenador se registra solo, en `acceso.html`, con un código:
+
+1. El administrador pone un código en su fila, en el SQL Editor (o en Table
+   Editor → `entrenador` → `codigo_invitacion`):
    ```sql
-   update entrenador set id_usuario = 'UID-DE-LA-CUENTA' where dni = '00000000T';
-   update jugador    set id_usuario = 'UID-DE-LA-CUENTA' where id_jugador = 10;
+   update entrenador set codigo_invitacion = upper(substr(md5(random()::text), 1, 8))
+   where dni = '00000000T' returning codigo_invitacion;
    ```
-   Una cuenta sin enlazar puede iniciar sesión, pero no ve ningún dato.
-3. El registro libre debe estar desactivado: *Authentication → Sign In /
-   Providers → Allow new users to sign up* = off.
+2. Se lo da al entrenador en persona (nunca se publica).
+3. El entrenador crea su cuenta con email, contraseña y código. La función
+   `canjear_codigo` enlaza la cuenta (`entrenador.id_usuario`) y borra el
+   código, que sirve una sola vez.
+
+Una cuenta sin código válido puede iniciar sesión, pero no puede registrar
+nada; `acceso.html` le pide el código.
+
+Ajustes necesarios en el panel de Supabase (*Authentication*):
+- *Sign In / Providers → Allow new users to sign up* = **on**.
+- *Sign In / Providers → Email → Confirm email*: si está activado, el
+  entrenador recibe un email y debe confirmarlo antes de entrar (el código se
+  canjea solo al iniciar sesión por primera vez).
+- *URL Configuration → Site URL* y *Redirect URLs*: la dirección de la app en
+  Cloudflare (añadir `…/acceso.html`), para que el enlace del email lleve allí.
 
 ## Páginas (`public/`)
 
-Todas exigen iniciar sesión y tienen el mismo menú inferior (`pintarMenu`). Cada
+Todas son públicas (sin iniciar sesión) salvo `entrenador.html`, y tienen el
+mismo menú inferior (`pintarMenu`: sin sesión muestra *Entrar*; con sesión de
+entrenador, *Registrar* y *Salir*). Cada
 página carga, en este orden, supabase-js desde
 `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`, `js/supabase.js`,
 `js/listas.js`, `js/comun.js` y su propio `<script>`; y los estilos de
@@ -64,13 +82,14 @@ página carga, en este orden, supabase-js desde
 
 | Archivo | Quién | Qué hace |
 |---|---|---|
-| `index.html` | todos | Login e inicio: datos del equipo, entrenadores (sin DNI), balance V/E/D, último y próximo partido, competiciones |
-| `partidos.html` | jugador y entrenador | Partidos del equipo (próximos y jugados), filtro por competición |
-| `puntuaciones.html` | jugador y entrenador | Lista de acciones con sus puntos (solo lectura) |
-| `entrenador.html` | solo entrenador (menú: Registrar) | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
+| `index.html` | todos | Inicio: elegir equipo, datos del equipo, entrenadores (sin DNI, con `entrenadores_equipo`), balance V/E/D, último y próximo partido, competiciones |
+| `partidos.html` | todos | Partidos del equipo (próximos y jugados), filtro por competición |
+| `puntuaciones.html` | todos | Lista de acciones con sus puntos (solo lectura) |
+| `acceso.html` | entrenadores (menú: Entrar) | Iniciar sesión, crear cuenta con código de invitación, o canjear el código si la cuenta no está enlazada |
+| `entrenador.html` | solo entrenador con sesión (menú: Registrar) | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
 | `js/supabase.js` | — | Cliente de Supabase (URL y publishable key) |
 | `js/listas.js` | — | Listas de posiciones y acciones (nombre e icono) |
-| `js/comun.js` | — | Ayudas (`el`, `mostrarMensaje`, `textoError`, `exigirSesion`, `obtenerPerfil`, `pintarMenu`, `equiposDelPerfil`, `pintarSelectorEquipo`, `resultadoPartido`, `formatearFecha`) |
+| `js/comun.js` | — | Ayudas (`el`, `mostrarMensaje`, `textoError`, `obtenerPerfil`, `perfilActual`, `exigirEntrenador`, `pintarMenu`, `todosLosEquipos`, `pintarSelectorEquipo`, `resultadoPartido`, `formatearFecha`) |
 | `css/estilos.css` | — | Estilos comunes, primero para móvil |
 
 Los textos se pintan siempre con `el(...)` / `textContent`, nunca con `innerHTML`.
@@ -82,9 +101,9 @@ Nombres en español, en minúsculas y sin tildes.
 
 | Tabla | Clave primaria | Claves foráneas | Qué guarda |
 |---|---|---|---|
-| `entrenador` | `dni` | `id_usuario` → auth.users | Entrenadores (en las pantallas se muestra el nombre, nunca el DNI) |
+| `entrenador` | `dni` | `id_usuario` → auth.users | Entrenadores (en las pantallas se muestra el nombre, nunca el DNI), con `codigo_invitacion` (secreto, se borra al usarlo) |
 | `equipo` | `id_equipo` | — | Un equipo en una temporada y categoría (`categoria_sexo`: `masculino` o `femenino`) |
-| `jugador` | `id_jugador` | `id_usuario` → auth.users | Jugadores |
+| `jugador` | `id_jugador` | — | Jugadores (sin cuenta) |
 | `competicion` | `id_competicion` | — | Ligas, copas, amistosos… |
 | `puntuacion` | `tipo_accion` | — | Catálogo de acciones y sus puntos (+/−) |
 | `dirige` | (`dni`, `id_equipo`) | → entrenador, equipo | N:M entrenador–equipo, con `tipo_entrenador` |
@@ -115,14 +134,21 @@ nombre e icono):
   `gol_en_propia` −1.5, `tarjeta_roja` −2.
 Añadir un valor nuevo a una lista requiere una migración (y actualizar `comun.js`).
 
-Seguridad (`002_seguridad.sql`, `005_usuarios_y_permisos.sql`): RLS activado en
-todas las tablas. Funciones de ayuda en el esquema `privado` (no publicado en la
-API): `tiene_perfil()`, `dirige_equipo(id)`, `dirige_partido(id)`.
-- Sin sesión, o con una cuenta no enlazada: no se ve nada.
-- Jugador o entrenador: leer todas las tablas y la vista de notas.
-- Entrenador, solo en los equipos que dirige (`dirige`): crear y modificar
-  `partido`; añadir, modificar y quitar en `participa`; añadir y borrar en
-  `acciones`.
+Seguridad (`002_seguridad.sql`, `005_usuarios_y_permisos.sql`,
+`007_acceso_publico_e_invitaciones.sql`): RLS activado en todas las tablas.
+Funciones de ayuda en el esquema `privado` (no publicado en la API):
+`es_entrenador()`, `dirige_equipo(id)`, `dirige_partido(id)`.
+- Cualquiera, sin sesión: leer `equipo`, `jugador`, `competicion`,
+  `puntuacion`, `pertenece`, `partido`, `participa`, `acciones` y la vista de
+  notas. **No** puede leer `entrenador` ni `dirige` (tienen el DNI): el nombre
+  de los entrenadores de un equipo se pide con la función pública
+  `entrenadores_equipo(id_equipo)`, que no devuelve el DNI.
+- Entrenador con sesión: además, leer `entrenador` (sin `codigo_invitacion`:
+  permiso por columnas) y `dirige`; y solo en los equipos que dirige: crear y
+  modificar `partido`; añadir, modificar y quitar en `participa`; añadir y
+  borrar en `acciones`.
+- `canjear_codigo(codigo)`: solo con sesión; enlaza la cuenta al entrenador
+  de ese código.
 - Nadie modifica `puntuacion`, `equipo`, `jugador`, etc. desde la app: se hace
   en el panel de Supabase.
 

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso de entrenadores · App grupo 45</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <h1>Acceso de entrenadores</h1>
+  <p class="subtitulo">Para ver los datos no hace falta entrar. Solo los entrenadores
+     inician sesión, para registrar partidos.</p>
+
+  <!-- 1. Iniciar sesión (sin sesión) -->
+  <section id="pantalla-login" class="oculto">
+    <h2>Iniciar sesión</h2>
+    <form id="form-login">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" required autocomplete="username">
+
+      <label for="login-password">Contraseña</label>
+      <input id="login-password" type="password" required autocomplete="current-password">
+
+      <button type="submit">Entrar</button>
+      <p id="mensaje-login" class="mensaje"></p>
+    </form>
+  </section>
+
+  <!-- 2. Registrarse con el código de invitación (sin sesión) -->
+  <section id="pantalla-registro" class="oculto">
+    <h2>Crear cuenta</h2>
+    <p class="subtitulo">Necesitas el código de invitación que te ha dado el
+       administrador de la app. Cada código sirve una sola vez.</p>
+    <form id="form-registro">
+      <label for="registro-email">Email</label>
+      <input id="registro-email" type="email" required autocomplete="username">
+
+      <label for="registro-password">Contraseña (mínimo 6 caracteres)</label>
+      <input id="registro-password" type="password" required minlength="6" autocomplete="new-password">
+
+      <label for="registro-codigo">Código de invitación</label>
+      <input id="registro-codigo" type="text" required autocomplete="off">
+
+      <button type="submit">Crear cuenta</button>
+      <p id="mensaje-registro" class="mensaje"></p>
+    </form>
+  </section>
+
+  <!-- 3. Con sesión, pero la cuenta aún no está enlazada a un entrenador -->
+  <section id="pantalla-codigo" class="oculto">
+    <h2>Introduce tu código</h2>
+    <p>Has iniciado sesión, pero tu cuenta todavía no está enlazada a ningún
+       entrenador. Escribe tu código de invitación para enlazarla.</p>
+    <form id="form-codigo">
+      <label for="codigo">Código de invitación</label>
+      <input id="codigo" type="text" required autocomplete="off">
+      <button type="submit">Enlazar cuenta</button>
+      <p id="mensaje-codigo" class="mensaje"></p>
+    </form>
+    <button id="boton-salir" type="button" class="secundario">Cerrar sesión</button>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/listas.js"></script>
+  <script src="js/comun.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // Enseña solo las pantallas indicadas.
+    function mostrar(...ids) {
+      for (const p of ['pantalla-login', 'pantalla-registro', 'pantalla-codigo']) {
+        $(p).classList.toggle('oculto', !ids.includes(p));
+      }
+    }
+
+    // Canjea el código: si es válido, la cuenta queda enlazada al entrenador.
+    // Lo comprueba la función canjear_codigo de la base de datos.
+    async function canjear(codigo) {
+      const { data, error } = await cliente.rpc('canjear_codigo', { p_codigo: codigo });
+      if (error) return textoError(error);
+      return data ? null : 'Ese código no es válido o ya se ha usado.';
+    }
+
+    // Decide qué enseñar según la sesión.
+    async function iniciar() {
+      const { data } = await cliente.auth.getSession();
+      if (!data.session) {
+        pintarMenu(null, 'acceso.html');
+        return mostrar('pantalla-login', 'pantalla-registro');
+      }
+
+      // Si se registró con la confirmación por email activada, el código
+      // se guardó en el navegador: se canjea ahora, al primer inicio de sesión.
+      const pendiente = localStorage.getItem('codigo_pendiente');
+      if (pendiente) {
+        localStorage.removeItem('codigo_pendiente');
+        await canjear(pendiente);
+      }
+
+      if (await obtenerPerfil(data.session.user)) {
+        window.location.href = 'entrenador.html';   // ya es entrenador: a registrar
+        return;
+      }
+      pintarMenu(null, 'acceso.html');
+      mostrar('pantalla-codigo');
+    }
+
+    $('form-login').addEventListener('submit', async (evento) => {
+      evento.preventDefault();               // que el navegador no recargue la página
+      mostrarMensaje('mensaje-login', 'Entrando...');
+      const { error } = await cliente.auth.signInWithPassword({
+        email: $('login-email').value,
+        password: $('login-password').value,
+      });
+      if (error) return mostrarMensaje('mensaje-login', 'Email o contraseña incorrectos (o email sin confirmar).', true);
+      iniciar();
+    });
+
+    $('form-registro').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      mostrarMensaje('mensaje-registro', 'Creando la cuenta...');
+      const codigo = $('registro-codigo').value;
+      const { data, error } = await cliente.auth.signUp({
+        email: $('registro-email').value,
+        password: $('registro-password').value,
+        // Adónde vuelve el enlace del email de confirmación.
+        options: { emailRedirectTo: window.location.origin + '/acceso.html' },
+      });
+      if (error) return mostrarMensaje('mensaje-registro', 'No se ha podido crear la cuenta: ' + error.message, true);
+
+      if (!data.session) {
+        // Supabase pide confirmar el email antes de poder entrar.
+        localStorage.setItem('codigo_pendiente', codigo);
+        return mostrarMensaje('mensaje-registro',
+          'Te hemos enviado un email. Pulsa el enlace para confirmarlo y después inicia sesión aquí.');
+      }
+      // Cuenta creada y con sesión: se canjea el código ya.
+      const problema = await canjear(codigo);
+      await iniciar();                       // con código malo, enseña "Introduce tu código"
+      if (problema) mostrarMensaje('mensaje-codigo', problema, true);
+    });
+
+    $('form-codigo').addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      mostrarMensaje('mensaje-codigo', 'Comprobando...');
+      const problema = await canjear($('codigo').value);
+      if (problema) return mostrarMensaje('mensaje-codigo', problema, true);
+      iniciar();
+    });
+
+    $('boton-salir').addEventListener('click', cerrarSesion);
+
+    iniciar();
+  </script>
+</body>
+</html>
