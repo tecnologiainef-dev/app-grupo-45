@@ -93,14 +93,13 @@ async function cerrarSesion() {
 // 3. Menú inferior (igual en todas las páginas)
 // "perfil" = el de perfilActual() (null si no hay sesión de entrenador).
 // "activa" = archivo de la página actual, para resaltarla.
-// Sin sesión: Inicio, Partidos, Puntos y Entrar.
+// Sin sesión: Inicio, Partidos y Entrar.
 // Entrenador: además Registrar y Salir.
 // ---------------------------------------------------------------------
 function pintarMenu(perfil, activa) {
   const enlaces = [
     ['index.html', '🏠', 'Inicio'],
     ['partidos.html', '📅', 'Partidos'],
-    ['puntuaciones.html', '📋', 'Puntos'],
   ];
   if (perfil) enlaces.push(['entrenador.html', '🧑‍🏫', 'Registrar']);
   else enlaces.push(['acceso.html', '🔑', 'Entrar']);
