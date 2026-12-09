@@ -84,8 +84,8 @@ página carga, en este orden, supabase-js desde
 |---|---|---|
 | `index.html` | todos | Inicio: elegir equipo, datos del equipo, entrenadores (sin DNI, con `entrenadores_equipo`), balance V/E/D, último y próximo partido, competiciones |
 | `partidos.html` | todos | Partidos del equipo (próximos y jugados), filtro por competición |
-| `puntuaciones.html` | todos |
-| `acceso.html` | entrenadores (menú: Entrar) | Iniciar sesión, crear cuenta con código de invitación, o canjear el código si la cuenta no está enlazada | Lista de acciones con sus puntos (solo lectura) |
+| `puntuaciones.html` | todos | Lista de acciones con sus puntos (solo lectura) |
+| `acceso.html` | entrenadores (menú: Entrar) | Iniciar sesión, crear cuenta con código de invitación, o canjear el código si la cuenta no está enlazada |
 | `entrenador.html` | solo entrenador con sesión (menú: Registrar) | Crear/editar partidos de sus equipos, convocatoria, registrar y borrar acciones, notas al momento |
 | `js/supabase.js` | — | Cliente de Supabase (URL y publishable key) |
 | `js/listas.js` | — | Listas de posiciones y acciones (nombre e icono) |
