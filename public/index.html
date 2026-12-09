@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App grupo 45</title>
+  <title>Inicio · App grupo 45</title>
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
   <h1>Rendimiento del equipo</h1>
-  <p class="subtitulo">App del grupo 45</p>
+  <p id="saludo" class="subtitulo">App del grupo 45</p>
 
   <!-- 1. Login (se ve si NO hay sesión) -->
   <section id="pantalla-login" class="oculto">
@@ -25,32 +25,123 @@
     </form>
   </section>
 
-  <!-- 2. Menú (se ve con sesión de jugador o entrenador) -->
-  <section id="pantalla-menu" class="oculto">
-    <h2 id="saludo"></h2>
-    <nav class="menu">
-      <a href="puntuaciones.html">📋 Puntos de cada acción</a>
-      <a id="enlace-entrenador" href="entrenador.html" class="oculto">🧑‍🏫 Registrar partidos y acciones</a>
-    </nav>
-    <button id="boton-salir" class="secundario">Cerrar sesión</button>
-  </section>
-
-  <!-- 3. Cuenta sin enlazar a ningún jugador ni entrenador -->
+  <!-- 2. Cuenta sin enlazar a ningún jugador ni entrenador -->
   <section id="pantalla-sin-perfil" class="oculto">
     <h2>Cuenta sin enlazar</h2>
     <p>Tu cuenta todavía no está enlazada a ningún jugador ni entrenador,
        así que no puedes ver los datos. Pide a un administrador que la enlace.</p>
-    <button id="boton-salir-2" class="secundario">Cerrar sesión</button>
+    <button id="boton-salir" class="secundario">Cerrar sesión</button>
   </section>
 
+  <!-- 3. Inicio (con sesión de jugador o entrenador) -->
+  <div id="pantalla-inicio" class="oculto">
+    <section>
+      <div><label for="sel-equipo">Equipo</label><select id="sel-equipo"></select></div>
+      <h2 id="equipo-nombre" style="margin-top: 10px"></h2>
+      <p id="equipo-datos" class="subtitulo"></p>
+      <p id="equipo-entrenadores"></p>
+      <p id="mensaje-inicio" class="mensaje"></p>
+    </section>
+
+    <section>
+      <h2>Balance</h2>
+      <div class="balance">
+        <div class="victoria"><strong id="n-victorias">0</strong>Victorias</div>
+        <div class="empate"><strong id="n-empates">0</strong>Empates</div>
+        <div class="derrota"><strong id="n-derrotas">0</strong>Derrotas</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Último partido</h2>
+      <div id="ultimo-partido"></div>
+      <h2 style="margin-top: 16px">Próximo partido</h2>
+      <div id="proximo-partido"></div>
+    </section>
+
+    <section>
+      <h2>Competiciones</h2>
+      <div id="lista-competiciones"></div>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/listas.js"></script>
   <script src="js/comun.js"></script>
   <script>
+    const $ = (id) => document.getElementById(id);
+
     // Enseña solo una de las tres pantallas.
     function mostrar(id) {
-      for (const p of ['pantalla-login', 'pantalla-menu', 'pantalla-sin-perfil']) {
-        document.getElementById(p).classList.toggle('oculto', p !== id);
+      for (const p of ['pantalla-login', 'pantalla-sin-perfil', 'pantalla-inicio']) {
+        $(p).classList.toggle('oculto', p !== id);
       }
+    }
+
+    // Tarjeta de un partido: rival, marcador, competición y fecha.
+    function tarjetaPartido(p) {
+      const resultado = resultadoPartido(p);
+      const marcador = resultado
+        ? el('span', { className: 'marcador ' + resultado }, p.goles_marcados + ' - ' + p.goles_encajados)
+        : el('span', { className: 'etiqueta' }, p.hora ? p.hora.slice(0, 5) : 'Pendiente');
+      return el('div', { className: 'partido' },
+        el('div', { className: 'linea1' },
+          el('span', {}, (p.local_o_visitante === 'local' ? '🏠 vs ' : '✈️ en ') + p.rival), marcador),
+        el('div', { className: 'linea2' },
+          formatearFecha(p.fecha) + ' · ' + p.competicion.nombre + (p.jornada_fase ? ' · ' + p.jornada_fase : '')));
+    }
+
+    // Carga y pinta todos los datos del equipo elegido.
+    async function cargarEquipo(idEquipo) {
+      mostrarMensaje('mensaje-inicio', 'Cargando...');
+
+      // Datos del equipo y sus entrenadores (solo el nombre: el DNI no se pide).
+      const [equipo, entrenadores, partidos] = await Promise.all([
+        cliente.from('equipo').select('nombre, temporada, categoria_edad, categoria_sexo')
+          .eq('id_equipo', idEquipo).single(),
+        cliente.from('dirige').select('tipo_entrenador, entrenador(nombre_apellidos)').eq('id_equipo', idEquipo),
+        cliente.from('partido')
+          .select('fecha, hora, rival, local_o_visitante, jornada_fase, goles_marcados, goles_encajados, competicion(id_competicion, nombre, tipo)')
+          .eq('id_equipo', idEquipo).order('fecha'),
+      ]);
+      const error = equipo.error || entrenadores.error || partidos.error;
+      if (error) return mostrarMensaje('mensaje-inicio', textoError(error), true);
+
+      const e = equipo.data;
+      $('equipo-nombre').textContent = e.nombre;
+      $('equipo-datos').textContent = ['Temporada ' + e.temporada, e.categoria_edad, e.categoria_sexo]
+        .filter(Boolean).join(' · ');
+      $('equipo-entrenadores').textContent = entrenadores.data.length
+        ? '🧑‍🏫 ' + entrenadores.data.map((d) =>
+            d.entrenador.nombre_apellidos + (d.tipo_entrenador ? ' (' + d.tipo_entrenador + ')' : '')).join(', ')
+        : 'Sin entrenadores asignados.';
+
+      // Balance: cuenta victorias, empates y derrotas de los partidos con resultado.
+      const lista = partidos.data;
+      const cuenta = { victoria: 0, empate: 0, derrota: 0 };
+      for (const p of lista) {
+        const r = resultadoPartido(p);
+        if (r) cuenta[r]++;
+      }
+      $('n-victorias').textContent = cuenta.victoria;
+      $('n-empates').textContent = cuenta.empate;
+      $('n-derrotas').textContent = cuenta.derrota;
+
+      // Último: el más reciente hasta hoy. Próximo: el primero desde hoy sin resultado.
+      const pasados = lista.filter((p) => p.fecha <= hoy() && resultadoPartido(p));
+      const proximo = lista.find((p) => p.fecha >= hoy() && !resultadoPartido(p));
+      const ultimo = pasados[pasados.length - 1];
+      $('ultimo-partido').replaceChildren(ultimo ? tarjetaPartido(ultimo) : el('p', { className: 'subtitulo' }, 'Todavía no se ha jugado ningún partido.'));
+      $('proximo-partido').replaceChildren(proximo ? tarjetaPartido(proximo) : el('p', { className: 'subtitulo' }, 'No hay partidos programados.'));
+
+      // Competiciones en las que juega (sin repetir).
+      const competiciones = new Map(lista.map((p) => [p.competicion.id_competicion, p.competicion]));
+      $('lista-competiciones').replaceChildren(...(competiciones.size
+        ? [...competiciones.values()].map((c) => el('p', {}, '🏆 ' + c.nombre + ' ', c.tipo ? el('span', { className: 'etiqueta' }, c.tipo) : null))
+        : [el('p', { className: 'subtitulo' }, 'Sin competiciones todavía.')]));
+
+      mostrarMensaje('mensaje-inicio', '');
     }
 
     // Decide qué enseñar según la sesión y el tipo de cuenta.
@@ -61,30 +152,31 @@
       const perfil = await obtenerPerfil(data.session.user);
       if (!perfil.tipo) return mostrar('pantalla-sin-perfil');
 
-      const rol = perfil.tipo === 'entrenador' ? 'entrenador' : 'jugador';
-      document.getElementById('saludo').textContent =
-        'Hola, ' + perfil.persona.nombre_apellidos + ' (' + rol + ')';
-      // El enlace de entrenador solo lo ve un entrenador (y aunque alguien
-      // lo abriera a mano, la base de datos no le dejaría guardar nada).
-      document.getElementById('enlace-entrenador')
-        .classList.toggle('oculto', perfil.tipo !== 'entrenador');
-      mostrar('pantalla-menu');
+      $('saludo').textContent = 'Hola, ' + perfil.persona.nombre_apellidos + ' (' + perfil.tipo + ')';
+      pintarMenu(perfil, 'index.html');
+      mostrar('pantalla-inicio');
+
+      const equipos = await equiposDelPerfil(perfil);
+      if (equipos.length === 0) {
+        $('sel-equipo').parentElement.classList.add('oculto');
+        return mostrarMensaje('mensaje-inicio', 'Todavía no estás en ningún equipo.', true);
+      }
+      cargarEquipo(pintarSelectorEquipo('sel-equipo', equipos, cargarEquipo));
     }
 
-    document.getElementById('form-login').addEventListener('submit', async (evento) => {
+    $('form-login').addEventListener('submit', async (evento) => {
       evento.preventDefault();               // que el navegador no recargue la página
       mostrarMensaje('mensaje-login', 'Entrando...');
       const { error } = await cliente.auth.signInWithPassword({
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value,
+        email: $('email').value,
+        password: $('password').value,
       });
       if (error) return mostrarMensaje('mensaje-login', 'Email o contraseña incorrectos.', true);
       mostrarMensaje('mensaje-login', '');
       iniciar();
     });
 
-    document.getElementById('boton-salir').addEventListener('click', cerrarSesion);
-    document.getElementById('boton-salir-2').addEventListener('click', cerrarSesion);
+    $('boton-salir').addEventListener('click', cerrarSesion);
 
     iniciar();
   </script>

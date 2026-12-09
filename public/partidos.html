@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Partidos · App grupo 45</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <h1>Partidos</h1>
+
+  <section>
+    <div><label for="sel-equipo">Equipo</label><select id="sel-equipo"></select></div>
+    <label for="sel-competicion">Competición</label>
+    <select id="sel-competicion"></select>
+    <p id="mensaje-partidos" class="mensaje"></p>
+  </section>
+
+  <section id="seccion-proximos">
+    <h2>Próximos</h2>
+    <div id="lista-proximos"></div>
+  </section>
+
+  <section id="seccion-jugados">
+    <h2>Jugados</h2>
+    <div id="lista-jugados"></div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/listas.js"></script>
+  <script src="js/comun.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let partidos = [];   // todos los partidos del equipo elegido
+
+    // Una fila por partido: rival, local/visitante, marcador, fecha, competición y jornada.
+    function filaPartido(p) {
+      const resultado = resultadoPartido(p);
+      const marcador = resultado
+        ? el('span', { className: 'marcador ' + resultado }, p.goles_marcados + ' - ' + p.goles_encajados)
+        : el('span', { className: 'etiqueta' }, p.hora ? p.hora.slice(0, 5) : 'Pendiente');
+      return el('div', { className: 'partido' },
+        el('div', { className: 'linea1' },
+          el('span', {}, (p.local_o_visitante === 'local' ? '🏠 vs ' : '✈️ en ') + p.rival), marcador),
+        el('div', { className: 'linea2' },
+          formatearFecha(p.fecha) + ' · ' + p.competicion.nombre + (p.jornada_fase ? ' · ' + p.jornada_fase : '')));
+    }
+
+    // Pinta las dos listas aplicando el filtro de competición.
+    function pintar() {
+      const filtro = $('sel-competicion').value;
+      const visibles = partidos.filter((p) => !filtro || String(p.competicion.id_competicion) === filtro);
+
+      // Próximos: sin resultado y desde hoy, del más cercano al más lejano.
+      // Jugados: el resto, del más reciente al más antiguo.
+      const esProximo = (p) => !resultadoPartido(p) && p.fecha >= hoy();
+      const proximos = visibles.filter(esProximo);
+      const jugados = visibles.filter((p) => !esProximo(p)).reverse();
+
+      $('lista-proximos').replaceChildren(...proximos.map(filaPartido));
+      $('lista-jugados').replaceChildren(...jugados.map(filaPartido));
+      $('seccion-proximos').classList.toggle('oculto', proximos.length === 0);
+      $('seccion-jugados').classList.toggle('oculto', jugados.length === 0);
+      mostrarMensaje('mensaje-partidos', visibles.length === 0 ? 'No hay partidos.' : '');
+    }
+
+    async function cargarEquipo(idEquipo) {
+      mostrarMensaje('mensaje-partidos', 'Cargando...');
+      const { data, error } = await cliente.from('partido')
+        .select('fecha, hora, rival, local_o_visitante, jornada_fase, goles_marcados, goles_encajados, competicion(id_competicion, nombre)')
+        .eq('id_equipo', idEquipo)
+        .order('fecha').order('hora');
+      if (error) return mostrarMensaje('mensaje-partidos', textoError(error), true);
+      partidos = data;
+
+      // Opciones del filtro: las competiciones de este equipo, sin repetir.
+      const competiciones = new Map(data.map((p) => [p.competicion.id_competicion, p.competicion.nombre]));
+      $('sel-competicion').replaceChildren(
+        el('option', { value: '' }, 'Todas'),
+        ...[...competiciones].map(([id, nombre]) => el('option', { value: id }, nombre)));
+      pintar();
+    }
+
+    async function iniciar() {
+      const perfil = await exigirSesion();     // sin sesión, vuelve al login
+      if (!perfil) return;
+      pintarMenu(perfil, 'partidos.html');
+
+      const equipos = await equiposDelPerfil(perfil);
+      if (equipos.length === 0) {
+        $('sel-equipo').parentElement.classList.add('oculto');
+        $('seccion-proximos').classList.add('oculto');
+        $('seccion-jugados').classList.add('oculto');
+        return mostrarMensaje('mensaje-partidos', 'Todavía no estás en ningún equipo.', true);
+      }
+      cargarEquipo(pintarSelectorEquipo('sel-equipo', equipos, cargarEquipo));
+    }
+
+    $('sel-competicion').addEventListener('change', pintar);
+    iniciar();
+  </script>
+</body>
+</html>

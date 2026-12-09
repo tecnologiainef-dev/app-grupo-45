@@ -122,3 +122,51 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8e3; v
 /* Desplegables y casillas dentro de tablas (convocatoria): más compactos */
 td select { width: auto; min-width: 72px; padding: 6px 4px; margin: 0; }
 #cuerpo-convocatoria td, #seccion-convocatoria th { padding: 6px 3px; }
+
+/* Menú inferior fijo, como en las apps de móvil */
+body { padding-bottom: 80px; }
+.menu-inferior {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: space-around;
+  background: white;
+  border-top: 1px solid var(--borde);
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  z-index: 10;
+}
+.menu-inferior a, .menu-inferior button {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--gris);
+  font-size: 0.75rem;
+  text-align: center;
+  text-decoration: none;
+}
+.menu-inferior span { display: block; font-size: 1.3rem; }
+.menu-inferior a.activa { color: var(--verde); font-weight: 700; }
+
+/* Partidos */
+.partido { padding: 10px 0; border-bottom: 1px solid #e2e8e3; }
+.partido:last-child { border-bottom: none; }
+.partido .linea1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.partido .linea2 { color: var(--gris); font-size: 0.9rem; margin-top: 2px; }
+.marcador { font-weight: 700; white-space: nowrap; }
+.victoria { color: var(--verde); }
+.derrota { color: var(--rojo); }
+.empate { color: var(--gris); }
+.etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--verde-claro);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Balance de victorias, empates y derrotas */
+.balance { display: flex; gap: 8px; text-align: center; }
+.balance div { flex: 1; padding: 10px 0; border-radius: 8px; background: var(--fondo); }
+.balance strong { display: block; font-size: 1.5rem; }

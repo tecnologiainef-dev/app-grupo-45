@@ -12,7 +12,6 @@
       <h1>Registrar partidos</h1>
       <span id="nombre-entrenador" class="subtitulo"></span>
     </div>
-    <a href="index.html">← Menú</a>
   </header>
 
   <!-- 1. Elegir equipo (solo los que dirige) y partido -->
@@ -105,6 +104,8 @@
   </section>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase.js"></script>
+  <script src="js/listas.js"></script>
   <script src="js/comun.js"></script>
   <script>
     // ================================================================
@@ -131,6 +132,7 @@
       perfil = await exigirSesion({ soloEntrenador: true });
       if (!perfil) return;
       $('nombre-entrenador').textContent = perfil.persona.nombre_apellidos;
+      pintarMenu(perfil, 'entrenador.html');
 
       // Equipos que dirige (tabla dirige, con los datos del equipo).
       const { data: dirige, error } = await cliente
