@@ -103,6 +103,17 @@
     </table>
   </section>
 
+  <!-- 6. Puntos de cada acción (antes era la página puntuaciones.html) -->
+  <section>
+    <h2>Puntos de cada acción</h2>
+    <p class="subtitulo">La nota de cada jugador en un partido empieza en 5 y suma
+      o resta estos puntos por cada acción, entre 0 y 10.</p>
+    <table>
+      <thead><tr><th>Acción</th><th class="numero">Puntos</th></tr></thead>
+      <tbody id="cuerpo-puntos"></tbody>
+    </table>
+  </section>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js"></script>
   <script src="js/listas.js"></script>
@@ -160,6 +171,11 @@
         boton.addEventListener('click', () => registrarAccion(p.tipo_accion));
         return boton;
       }));
+
+      // Con los mismos datos, la tabla de "Puntos de cada acción".
+      $('cuerpo-puntos').replaceChildren(...(pts.data || []).map((p) => el('tr', {},
+        el('td', {}, nombreAccion(p.tipo_accion)),
+        el('td', { className: 'numero ' + (p.puntos < 0 ? 'negativo' : 'positivo') }, formatearPuntos(p.puntos)))));
 
       await cambiarEquipo();
     }
