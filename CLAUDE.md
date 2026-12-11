@@ -146,6 +146,9 @@ Funciones de ayuda en el esquema `privado` (no publicado en la API):
   permiso por columnas) y `dirige`; y solo en los equipos que dirige: crear y
   modificar `partido`; añadir, modificar y quitar en `participa`; añadir y
   borrar en `acciones`.
+- Propuesta pendiente de aprobación (`008_entrenador_cambia_dorsal.sql`, aún
+  no aplicada): el entrenador podrá cambiar solo la columna `dorsal` de
+  `pertenece` en los equipos que dirige (desde la convocatoria).
 - `canjear_codigo(codigo)`: solo con sesión; enlaza la cuenta al entrenador
   de ese código.
 - Nadie modifica `puntuacion`, `equipo`, `jugador`, etc. desde la app: se hace
