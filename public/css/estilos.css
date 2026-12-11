@@ -170,3 +170,10 @@ body { padding-bottom: 80px; }
 .balance { display: flex; gap: 8px; text-align: center; }
 .balance div { flex: 1; padding: 10px 0; border-radius: 8px; background: var(--fondo); }
 .balance strong { display: block; font-size: 1.5rem; }
+
+/* Dorsal de un jugador, como el número de la camiseta (convocatoria) */
+.dorsal {
+  display: inline-block; min-width: 2em; margin-right: 8px; padding: 2px 4px;
+  border-radius: 6px; background: var(--verde); color: #fff;
+  font-weight: 700; text-align: center;
+}

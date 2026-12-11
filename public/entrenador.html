@@ -68,7 +68,7 @@
   <section id="seccion-convocatoria" class="oculto">
     <h2>Convocatoria</h2>
     <table>
-      <thead><tr><th>#</th><th>Jugador</th><th>Conv.</th><th>Titular</th><th>Posición</th></tr></thead>
+      <thead><tr><th>Dorsal y jugador</th><th>Conv.</th><th>Titular</th><th>Posición</th></tr></thead>
       <tbody id="cuerpo-convocatoria"></tbody>
     </table>
     <button id="boton-convocatoria">Guardar convocatoria</button>
@@ -299,8 +299,8 @@
         const posicion = el('select', {}, ...opcionesPosicion());
         posicion.value = c?.posicion ?? '';
         const fila = el('tr', {},
-          el('td', {}, j.dorsal ?? '–'),
-          el('td', {}, j.nombre),
+          // Dorsal resaltado (como el número de la camiseta) junto al nombre.
+          el('td', {}, el('span', { className: 'dorsal' }, j.dorsal ?? '–'), j.nombre),
           el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c), className: 'conv' })),
           el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c?.titularidad), className: 'titular' })),
           el('td', {}, posicion));
