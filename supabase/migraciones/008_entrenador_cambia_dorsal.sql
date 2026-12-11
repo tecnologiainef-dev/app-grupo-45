@@ -1,5 +1,5 @@
 -- =====================================================================
--- 008_entrenador_cambia_dorsal.sql   (PROPUESTA: pendiente de aprobación)
+-- 008_entrenador_cambia_dorsal.sql   (aprobada y aplicada)
 -- El entrenador puede cambiar el dorsal de los jugadores de los equipos
 -- que dirige (tabla pertenece). Solo el dorsal: no puede añadir ni quitar
 -- jugadores de la plantilla, ni pasarlos a otro equipo.

@@ -36,7 +36,8 @@ El cliente se crea una sola vez, en `public/js/supabase.js` (variable `cliente`)
 
 Migraciones aplicadas: `001_tablas`, `002_seguridad`, `003_nota`,
 `004_puntuacion_publica` (deshecha por la 005), `005_usuarios_y_permisos`,
-`006_listas_cerradas`, `007_acceso_publico_e_invitaciones`.
+`006_listas_cerradas`, `007_acceso_publico_e_invitaciones`,
+`008_entrenador_cambia_dorsal`.
 
 Datos de ejemplo cargados: `supabase/datos_ejemplo.sql` (equipo "CD Ejemplo",
 entrenador ficticio con DNI `00000000T`, 18 jugadores, 2 partidos). Se puede
@@ -134,7 +135,7 @@ nombre e icono):
 Añadir un valor nuevo a una lista requiere una migración (y actualizar `comun.js`).
 
 Seguridad (`002_seguridad.sql`, `005_usuarios_y_permisos.sql`,
-`007_acceso_publico_e_invitaciones.sql`): RLS activado en todas las tablas.
+`007_acceso_publico_e_invitaciones.sql`, `008_entrenador_cambia_dorsal.sql`): RLS activado en todas las tablas.
 Funciones de ayuda en el esquema `privado` (no publicado en la API):
 `es_entrenador()`, `dirige_equipo(id)`, `dirige_partido(id)`.
 - Cualquiera, sin sesión: leer `equipo`, `jugador`, `competicion`,
@@ -145,10 +146,8 @@ Funciones de ayuda en el esquema `privado` (no publicado en la API):
 - Entrenador con sesión: además, leer `entrenador` (sin `codigo_invitacion`:
   permiso por columnas) y `dirige`; y solo en los equipos que dirige: crear y
   modificar `partido`; añadir, modificar y quitar en `participa`; añadir y
-  borrar en `acciones`.
-- Propuesta pendiente de aprobación (`008_entrenador_cambia_dorsal.sql`, aún
-  no aplicada): el entrenador podrá cambiar solo la columna `dorsal` de
-  `pertenece` en los equipos que dirige (desde la convocatoria).
+  borrar en `acciones`; cambiar solo la columna `dorsal` de `pertenece`
+  (`008_entrenador_cambia_dorsal.sql`, desde la convocatoria).
 - `canjear_codigo(codigo)`: solo con sesión; enlaza la cuenta al entrenador
   de ese código.
 - Nadie modifica `puntuacion`, `equipo`, `jugador`, etc. desde la app: se hace
