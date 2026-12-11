@@ -171,9 +171,14 @@ body { padding-bottom: 80px; }
 .balance div { flex: 1; padding: 10px 0; border-radius: 8px; background: var(--fondo); }
 .balance strong { display: block; font-size: 1.5rem; }
 
-/* Dorsal de un jugador, como el número de la camiseta (convocatoria) */
-.dorsal {
-  display: inline-block; min-width: 2em; margin-right: 8px; padding: 2px 4px;
-  border-radius: 6px; background: var(--verde); color: #fff;
-  font-weight: 700; text-align: center;
+/* Dorsal de un jugador, como el número de la camiseta (convocatoria).
+   Es una casilla de número que el entrenador puede cambiar. */
+input.dorsal {
+  display: inline-block; width: 2.8em; margin: 0 8px 0 0; padding: 6px 2px;
+  vertical-align: middle; border: none; border-radius: 6px;
+  background: var(--verde); color: #fff; font-weight: 700; text-align: center;
+  -moz-appearance: textfield; appearance: textfield;   /* sin flechitas */
 }
+input.dorsal::-webkit-outer-spin-button,
+input.dorsal::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.dorsal::placeholder { color: #fff; }

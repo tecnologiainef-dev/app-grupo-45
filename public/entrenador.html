@@ -71,7 +71,9 @@
       <thead><tr><th>Dorsal y jugador</th><th>Conv.</th><th>Titular</th><th>Posición</th></tr></thead>
       <tbody id="cuerpo-convocatoria"></tbody>
     </table>
-    <button id="boton-convocatoria">Guardar convocatoria</button>
+    <p class="subtitulo">El dorsal es del jugador en el equipo: si lo cambias,
+      cambia en todos los partidos.</p>
+    <button id="boton-convocatoria">Guardar convocatoria y dorsales</button>
     <p id="mensaje-convocatoria" class="mensaje"></p>
   </section>
 
@@ -299,8 +301,11 @@
         const posicion = el('select', {}, ...opcionesPosicion());
         posicion.value = c?.posicion ?? '';
         const fila = el('tr', {},
-          // Dorsal resaltado (como el número de la camiseta) junto al nombre.
-          el('td', {}, el('span', { className: 'dorsal' }, j.dorsal ?? '–'), j.nombre),
+          // Dorsal (como el número de la camiseta) junto al nombre. Se puede
+          // cambiar: es una casilla de número entre 1 y 99 (vacía = sin dorsal).
+          el('td', {}, el('input', { type: 'number', className: 'dorsal', min: 1, max: 99,
+            inputMode: 'numeric', placeholder: '–', value: j.dorsal ?? '',
+            ariaLabel: 'Dorsal de ' + j.nombre }), j.nombre),
           el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c), className: 'conv' })),
           el('td', {}, el('input', { type: 'checkbox', checked: Boolean(c?.titularidad), className: 'titular' })),
           el('td', {}, posicion));
@@ -315,7 +320,31 @@
       else mostrarMensaje('mensaje-accion', '');
     }
 
+    // Guarda los dorsales que se han cambiado (tabla pertenece).
+    // Devuelve un texto de error, o null si todo ha ido bien.
+    async function guardarDorsales() {
+      for (const fila of $('cuerpo-convocatoria').children) {
+        const id = Number(fila.dataset.idJugador);
+        const j = plantilla.find((x) => x.id_jugador === id);
+        const texto = fila.querySelector('.dorsal').value.trim();
+        const dorsal = texto === '' ? null : Number(texto);
+        if (dorsal !== null && !(Number.isInteger(dorsal) && dorsal >= 1 && dorsal <= 99)) {
+          return 'El dorsal de ' + j.nombre + ' tiene que ser un número entre 1 y 99.';
+        }
+        if (dorsal === j.dorsal) continue;          // no ha cambiado
+        const { error } = await cliente.from('pertenece').update({ dorsal })
+          .eq('id_equipo', idEquipo).eq('id_jugador', id);
+        if (error) return textoError(error);
+        j.dorsal = dorsal;                          // también en la lista de la página
+      }
+      plantilla.sort((a, b) => (a.dorsal ?? 999) - (b.dorsal ?? 999));
+      return null;
+    }
+
     $('boton-convocatoria').addEventListener('click', async () => {
+      const problema = await guardarDorsales();
+      if (problema) return mostrarMensaje('mensaje-convocatoria', problema, true);
+
       const guardar = [];   // filas para insertar o actualizar
       const quitar = [];    // jugadores que estaban convocados y ya no
       for (const fila of $('cuerpo-convocatoria').children) {
@@ -348,7 +377,7 @@
       }
       await cargarConvocatoria();
       await cargarNotas();
-      mostrarMensaje('mensaje-convocatoria', 'Convocatoria guardada.');
+      mostrarMensaje('mensaje-convocatoria', 'Convocatoria y dorsales guardados.');
     });
 
     // ================================================================
